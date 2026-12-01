@@ -1,6 +1,8 @@
 <?php
 // stream_pdf.php
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 require_once __DIR__ . '/config/db.php';
 
 // 1. Verify User Authentication
@@ -38,6 +40,12 @@ try {
     $staffRoles = ['Librarian', 'Cataloger', 'System Manager'];
     $hasAccess  = in_array($role, $staffRoles, true);
 
+
+    if (!$hasAccess && !empty($book['is_deleted'])) {
+        http_response_code(404);
+        exit('This title is no longer available.');
+    }
+    
     if (!$hasAccess) {
         // Verify active loan in D3 (borrowings) and check account isn't locked
         $loanStmt = $pdo->prepare("

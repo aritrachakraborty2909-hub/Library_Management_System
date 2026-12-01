@@ -9,11 +9,8 @@ if (isset($_GET['action']) && $_GET['action'] === 'logout') {
     exit;
 }
 
-// Read search keyword from URL (?q=...)
-$searchQuery = trim($_GET['q'] ?? '');
-
-// Call Module 0.2.1
-$books = searchBooks($pdo, $searchQuery);
+// Fetch all books to build curated 3-per-genre horizontal shelves
+$books = searchBooks($pdo, '');
 
 // Role & Borrowing Permissions (driven directly by SQL role in session)
 $workbenchRoles     = ['Cataloger', 'System Manager'];
@@ -30,12 +27,10 @@ $activeBorrowedIds = [];
 if ($canBorrow) {
     $currentMemberId = (int)$_SESSION['member_id'];
 
-    // Wishlist IDs
     $wStmt = $pdo->prepare("SELECT book_id FROM wishlist WHERE member_id = :mid");
     $wStmt->execute([':mid' => $currentMemberId]);
     $wishlistedIds = array_map('intval', $wStmt->fetchAll(PDO::FETCH_COLUMN));
 
-    // Active Borrowed Book IDs (only for THIS logged-in member)
     $bStmt = $pdo->prepare("
         SELECT DISTINCT book_id 
         FROM borrowings 
@@ -47,31 +42,26 @@ if ($canBorrow) {
     $activeBorrowedIds = array_map('intval', $bStmt->fetchAll(PDO::FETCH_COLUMN));
 }
 
-// Group books dynamically by Genre and grab 1 featured cover ISBN per genre
-$genreStacks  = [];
-$allCoverIsbn = '';
-
+// Group books by Genre (keep up to 3 books per genre for the landing page)
+$booksByGenre = [];
 foreach ($books as $b) {
-    $isbn = trim($b['isbn'] ?? '');
-    if ($allCoverIsbn === '' && $isbn !== '') {
-        $allCoverIsbn = $isbn;
-    }
-
     $gName = trim($b['genre_category'] ?? '');
     if ($gName === '') {
         $gName = 'General';
     }
-    if (!isset($genreStacks[$gName])) {
-        $genreStacks[$gName] = [
-            'name'  => $gName,
-            'cover' => ''
+    if (!isset($booksByGenre[$gName])) {
+        $booksByGenre[$gName] = [
+            'total' => 0,
+            'items' => []
         ];
     }
-    if ($genreStacks[$gName]['cover'] === '' && $isbn !== '') {
-        $genreStacks[$gName]['cover'] = $isbn;
+    $booksByGenre[$gName]['total']++;
+    if (count($booksByGenre[$gName]['items']) < 4) {
+        $booksByGenre[$gName]['items'][] = $b;
     }
 }
-ksort($genreStacks);
+ksort($booksByGenre);
+$totalCatalogCount = count($books);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -79,7 +69,7 @@ ksort($genreStacks);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>The Reading Room | Library Management System</title>
-    <link rel="stylesheet" href="assets/style.css?v=13">
+    <link rel="stylesheet" href="assets/style.css?v=16">
     <script>
       (function() {
         const savedTheme = localStorage.getItem('rr_theme') || 'default';
@@ -94,7 +84,8 @@ ksort($genreStacks);
 <nav class="navbar">
     <div class="brand">THE READING ROOM</div>
     <div>
-        <a href="index.php">Browse Books</a>
+        <a href="index.php">Home</a>
+        <a href="catalog.php">Full Inventory</a>
         <?php if ($canBorrow): ?>
             <a href="my_loans.php">My Loans</a>
         <?php endif; ?>
@@ -126,118 +117,51 @@ ksort($genreStacks);
 
 <section class="hero">
     <h1>Welcome to The Reading Room</h1>
-    <p>Search millions of records, check shelf availability, and borrow books.</p>
+    <p>Search millions of records, check shelf availability, and borrow books</p>
     
-    <form class="search-form" method="GET" action="index.php">
+    <!-- Search submits directly to the full inventory page -->
+    <form class="search-form" method="GET" action="catalog.php">
         <input type="text" 
-               id="catalog-search-input"
                name="q" 
-               placeholder="Search by Title, Author, ISBN, Genre, Publisher, or Book Index..." 
-               value="<?= htmlspecialchars($searchQuery) ?>">
+               placeholder="Search by Title, Author, ISBN, Genre, Publisher, or Book Index...">
         <button type="submit" class="btn">Search</button>
-        <?php if ($searchQuery !== ''): ?>
-            <a href="index.php" class="btn btn-clear">Clear</a>
-        <?php endif; ?>
     </form>
 </section>
 
 <main class="container">
-    <!-- Two-Column Catalog Workspace: Left Genre Shelf Rail + Right Bookshelf -->
-    <div class="catalog-stacks-layout">
+    <div class="landing-section-header">
+        <div>
+            <span class="landing-eyebrow">CURATED COLLECTIONS</span>
+            <h2 style="margin: 0;">Browse Shelves by Genre</h2>
+        </div>
+        <a href="catalog.php" class="btn">View All Books &rarr;</a>
+    </div>
 
-        <!-- LEFT SIDEBAR: Genre Book-Cover Background Buttons -->
-        <aside class="stacks-sidebar" aria-label="Browse by Genre">
-            <div class="stacks-sidebar-header">
-                <span class="stacks-eyebrow">CURATED AISLES</span>
-                <h3>Explore the Shelves</h3>
-            </div>
-
-            <div class="stacks-list" id="stacks-list">
-                <!-- Default "All Books" Button with Featured Book Cover Background -->
-                <?php $allBg = $allCoverIsbn !== '' ? "https://covers.openlibrary.org/b/isbn/" . htmlspecialchars($allCoverIsbn) . "-M.jpg" : ""; ?>
-                <button type="button"
-                        class="stack-item stack-cover-btn is-active"
-                        data-genre="all"
-                        <?= $allBg !== '' ? 'style="background-image: url(\'' . $allBg . '\');"' : '' ?>>
-                    <span class="stack-aisle-code">00</span>
-                    <div class="stack-meta">
-                        <span class="stack-title">All Books</span>
-                        <span class="stack-sub">Complete Catalog</span>
+    <?php if (empty($booksByGenre)): ?>
+        <p class="no-match-msg is-visible">No books are currently available in the library catalog.</p>
+    <?php else: ?>
+        <?php $aisleCounter = 1; ?>
+        <?php foreach ($booksByGenre as $genreName => $genreData): ?>
+            <section class="genre-shelf-block">
+                <div class="genre-shelf-top">
+                    <div>
+                        <span class="landing-eyebrow">AISLE <?= str_pad((string)$aisleCounter++, 2, '0', STR_PAD_LEFT) ?></span>
+                        <h3>
+                            <?= htmlspecialchars($genreName) ?>
+                        </h3>
                     </div>
-                    <span class="stack-arrow" aria-hidden="true">&rarr;</span>
-                </button>
-
-                <!-- Dynamic Genre Buttons with Genre Book Cover Background -->
-                <?php $aisleNum = 1; ?>
-                <?php foreach ($genreStacks as $gKey => $stack): ?>
-                    <?php $coverUrl = $stack['cover'] !== '' ? "https://covers.openlibrary.org/b/isbn/" . htmlspecialchars($stack['cover']) . "-M.jpg" : ""; ?>
-                    <button type="button"
-                            class="stack-item stack-cover-btn"
-                            data-genre="<?= htmlspecialchars(strtolower($gKey)) ?>"
-                            <?= $coverUrl !== '' ? 'style="background-image: url(\'' . $coverUrl . '\');"' : '' ?>>
-                        <span class="stack-aisle-code"><?= str_pad((string)$aisleNum++, 2, '0', STR_PAD_LEFT) ?></span>
-                        <div class="stack-meta">
-                            <span class="stack-title"><?= htmlspecialchars($stack['name']) ?></span> 
-                        </div>
-                        <span class="stack-arrow" aria-hidden="true">&rarr;</span>
-                    </button>
-                <?php endforeach; ?>
-            </div>
-        </aside>
-
-        <!-- RIGHT MAIN SHELF AREA -->
-        <section class="stacks-shelf-area">
-            <!-- Editorial Shelf Banner -->
-            <div class="shelf-header-card">
-                <div>
-                    <span class="shelf-eyebrow" id="shelf-eyebrow">AISLE 00 // COMPLETE COLLECTION</span>
-                    <h2 id="shelf-heading">
-                        <?= $searchQuery !== '' 
-                            ? "Search Results for '" . htmlspecialchars($searchQuery) . "'" 
-                            : "All Stacks & Trending Books" ?>
-                    </h2>
                 </div>
 
-                <!-- Quick Filter Pills inside the Shelf Header -->
-                <div class="shelf-filter-pills">
-                    <button type="button" class="shelf-pill is-active" data-avail="all">All Editions</button>
-                    <button type="button" class="shelf-pill" data-avail="available">Available Now</button>
-                    <?php if ($canBorrow): ?>
-                        <button type="button" class="shelf-pill" data-avail="wishlist">Saved &#9829;</button>
-                    <?php endif; ?>
-                </div>
-            </div>
-
-            <p id="no-match-msg" class="no-match-msg<?= empty($books) ? ' is-visible' : '' ?>">
-                No books matched this shelf or filter. Try selecting another genre or clearing your search.
-            </p>
-
-            <?php if (!empty($books)): ?>
-                <div class="book-grid catalog-4col" id="book-grid">
-                    <?php foreach ($books as $book): ?>
+                <div class="horizontal-book-row">
+                    <?php foreach ($genreData['items'] as $book): ?>
                         <?php
-                            $bookId     = (int)$book['book_id'];
-                            $rawGenre   = trim($book['genre_category'] ?? 'General');
-                            $searchBlob = strtolower(
-                                ($book['title'] ?? '') . ' ' .
-                                ($book['author'] ?? '') . ' ' .
-                                ($book['isbn'] ?? '') . ' ' .
-                                $rawGenre . ' ' .
-                                ($book['publisher'] ?? '') . ' ' .
-                                ($book['book_index'] ?? '') . ' ' .
-                                ($book['publication_year'] ?? '')
-                            );
-
+                            $bookId           = (int)$book['book_id'];
+                            $rawGenre         = trim($book['genre_category'] ?? 'General');
                             $isBookAvailable  = ($book['available_copies'] > 0 && !empty($book['pdf_path']));
                             $inWishlist       = in_array($bookId, $wishlistedIds, true);
                             $isBorrowedByUser = in_array($bookId, $activeBorrowedIds, true);
                         ?>
-                        <div class="book-card"
-                             data-search="<?= htmlspecialchars($searchBlob) ?>"
-                             data-genre="<?= htmlspecialchars(strtolower($rawGenre)) ?>"
-                             data-genre-label="<?= htmlspecialchars($rawGenre) ?>"
-                             data-available="<?= $isBookAvailable ? '1' : '0' ?>"
-                             data-wishlist="<?= $inWishlist ? '1' : '0' ?>">
+                        <div class="book-card">
                             <div style="position: relative;">
                                 <?php if ($canBorrow): ?>
                                     <form method="POST" action="wishlist_action.php" class="wishlist-heart-form">
@@ -294,90 +218,95 @@ ksort($genreStacks);
                             <?php endif; ?>
                         </div>
                     <?php endforeach; ?>
+                    <a href="catalog.php?genre=<?= urlencode(strtolower($genreName)) ?>" class="shelf-see-more-end" title="See more in <?= htmlspecialchars($genreName) ?>">
+                        <span class="see-more-circle">&rsaquo;</span>
+                        <span class="see-more-label">See More</span>
+                    </a>
                 </div>
-            <?php endif; ?>
-        </section>
-    </div>
+            </section>
+        <?php endforeach; ?>
+
+        <!-- Main See More CTA Button -->
+        <div class="see-all-cta-wrap">
+            <a href="catalog.php" class="btn btn-see-all-main">
+                See More &mdash; Browse Complete Inventory (<?= $totalCatalogCount ?> Books) &rarr;
+            </a>
+        </div>
+    <?php endif; ?>
+
+    <!-- FAQs Section -->
+    <section class="faq-section" id="faqs">
+        <span class="landing-eyebrow">READER GUIDE &amp; HELP</span>
+        <h2 style="margin: 0;">Frequently Asked Questions</h2>
+
+        <div class="faq-grid">
+            <details class="faq-item" open>
+                <summary>How many books can I borrow at once?</summary>
+                <p>Each active member can borrow up to 5 digital editions simultaneously. Once you return an active loan from your Loans page, your borrowing slot frees up immediately.</p>
+            </details>
+
+            <details class="faq-item">
+                <summary>How do I read a book after borrowing it?</summary>
+                <p>After clicking <strong>Borrow Book</strong>, open <strong>My Loans</strong> in the top navigation bar (or visit your Profile bookshelf) and click <strong>Read</strong> to launch the built-in PDF reader.</p>
+            </details>
+
+            <details class="faq-item">
+                <summary>What happens if a book is currently unavailable?</summary>
+                <p>If all copies are checked out, click the heart icon on the book card to save it to your <strong>Wishlist</strong> so you can quickly borrow it as soon as a copy is returned.</p>
+            </details>
+
+            <details class="faq-item">
+                <summary>Can I change the reading theme of the website?</summary>
+                <p>Yes. Visit your <strong>Profile</strong> page and choose between Ice Blue, Pure White, Parchment, and Dark Mode—your preference is saved automatically across pages.</p>
+            </details>
+        </div>
+    </section>
 </main>
 
-<script>
-  const searchInput   = document.getElementById('catalog-search-input');
-  const bookCards     = Array.from(document.querySelectorAll('.book-card'));
-  const stackButtons  = Array.from(document.querySelectorAll('.stack-item'));
-  const availPills    = Array.from(document.querySelectorAll('.shelf-pill'));
-  const noMatchMsg    = document.getElementById('no-match-msg');
-  const shelfHeading  = document.getElementById('shelf-heading');
-  const shelfEyebrow  = document.getElementById('shelf-eyebrow');
+<!-- Footer -->
+<footer class="site-footer">
+    <div class="footer-inner">
+        <div>
+            <div class="footer-brand">THE READING ROOM</div>
+            <p class="footer-desc">
+                A curated digital library and catalog management system built for seamless discovery, instant reading, and effortless collection tracking.
+            </p>
+        </div>
 
-  let activeGenre = 'all';
-  let activeAvail = 'all';
+        <div class="footer-col">
+            <h4>Explore</h4>
+            <ul>
+                <li><a href="index.php">Home</a></li>
+                <li><a href="catalog.php">Complete Inventory</a></li>
+                <li><a href="#faqs">FAQs</a></li>
+            </ul>
+        </div>
 
-  function applyCatalogFilters() {
-    const words = searchInput
-      ? searchInput.value.toLowerCase().trim().split(/\s+/).filter(Boolean)
-      : [];
+        <div class="footer-col">
+            <h4>Account</h4>
+            <ul>
+                <?php if (isset($_SESSION['member_id'])): ?>
+                    <li><a href="profile.php">My Profile</a></li>
+                    <?php if ($canBorrow): ?>
+                        <li><a href="my_loans.php">My Loans</a></li>
+                    <?php endif; ?>
+                    <?php if ($canAccessWorkbench): ?>
+                        <li><a href="admin_dashboard.php">Staff Dashboard</a></li>
+                    <?php endif; ?>
+                    <li><a href="index.php?action=logout">Logout</a></li>
+                <?php else: ?>
+                    <li><a href="login.php">Member Log In</a></li>
+                    <li><a href="register.php">Create Membership</a></li>
+                <?php endif; ?>
+            </ul>
+        </div>
+    </div>
 
-    let visibleCount = 0;
-
-    bookCards.forEach(card => {
-      const haystack   = card.dataset.search || '';
-      const cardGenre  = card.dataset.genre || '';
-      const isAvail    = card.dataset.available === '1';
-      const isWishlist = card.dataset.wishlist === '1';
-
-      const matchesSearch = words.every(word => haystack.includes(word));
-      const matchesGenre  = (activeGenre === 'all' || cardGenre === activeGenre);
-      const matchesAvail  = (activeAvail === 'all') ||
-                            (activeAvail === 'available' && isAvail) ||
-                            (activeAvail === 'wishlist' && isWishlist);
-
-      const show = matchesSearch && matchesGenre && matchesAvail;
-      card.style.display = show ? 'flex' : 'none';
-      if (show) visibleCount++;
-    });
-
-    if (noMatchMsg) noMatchMsg.style.display = (visibleCount === 0) ? 'block' : 'none';
-  }
-
-  // Left Sidebar Shelf Selection
-  stackButtons.forEach((btn, index) => {
-    btn.addEventListener('click', () => {
-      stackButtons.forEach(b => b.classList.remove('is-active'));
-      btn.classList.add('is-active');
-
-      activeGenre = btn.dataset.genre;
-      const titleText = btn.querySelector('.stack-title').textContent;
-
-      if (shelfEyebrow) {
-        shelfEyebrow.textContent = activeGenre === 'all'
-          ? 'AISLE 00 // COMPLETE COLLECTION'
-          : `AISLE ${String(index).padStart(2, '0')} // GENRE SHELF`;
-      }
-      if (shelfHeading) {
-        shelfHeading.textContent = activeGenre === 'all'
-          ? 'All Stacks & Trending Books'
-          : titleText;
-      }
-
-      applyCatalogFilters();
-    });
-  });
-
-  // Top Shelf Availability / Saved Pills
-  availPills.forEach(pill => {
-    pill.addEventListener('click', () => {
-      availPills.forEach(p => p.classList.remove('is-active'));
-      pill.classList.add('is-active');
-      activeAvail = pill.dataset.avail;
-      applyCatalogFilters();
-    });
-  });
-
-  // Live Search Input
-  if (searchInput && bookCards.length > 0) {
-    searchInput.addEventListener('input', applyCatalogFilters);
-  }
-</script>
+    <div class="footer-bottom">
+        <span>&copy; <?= date('Y') ?> The Reading Room Library Management System. All rights reserved.</span>
+        <span>Open to Every Mind</span>
+    </div>
+</footer>
 
 </body>
 </html>

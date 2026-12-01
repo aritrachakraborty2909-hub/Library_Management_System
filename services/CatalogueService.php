@@ -1,6 +1,6 @@
 <?php
 // services/CatalogueService.php
-// Modules 0.2.1 (Search), 0.2.2 (Add Book + Auto Book Index + PDF Upload), 0.2.3 (Soft-Delete/Restore)
+// Modules 0.2.1 (Search), 0.2.2 (Add Book + Auto Book Index + PDF Upload), 0.2.3 (Soft-Delete/Restore/Permanent Delete)
 // Supports both OOP (CatalogueService) and procedural function calls used across index.php & admin_dashboard.php
 
 class CatalogueService
@@ -244,6 +244,34 @@ class CatalogueService
     }
 
     /**
+     * Permanently deletes a book from D2 (books), cascades to borrowings & wishlist,
+     * and deletes its physical PDF from uploads/pdfs/.
+     */
+    public function permanentlyDeleteBook(int $bookId): void
+    {
+        if ($bookId <= 0) {
+            throw new InvalidArgumentException('Invalid book ID.');
+        }
+
+        $stmt = $this->pdo->prepare("SELECT book_id, pdf_path FROM books WHERE book_id = :book_id LIMIT 1");
+        $stmt->execute([':book_id' => $bookId]);
+        $book = $stmt->fetch(PDO::FETCH_ASSOC);
+
+        if (!$book) {
+            throw new RuntimeException('Book record not found or already deleted.');
+        }
+
+        // ON DELETE CASCADE on borrowings and wishlist automatically cleans up linked rows
+        $delStmt = $this->pdo->prepare("DELETE FROM books WHERE book_id = :book_id");
+        $delStmt->execute([':book_id' => $bookId]);
+
+        // Delete the physical PDF file from uploads/pdfs/
+        if (!empty($book['pdf_path'])) {
+            $this->deleteLocalPdf((string) $book['pdf_path']);
+        }
+    }
+
+    /**
      * Validates MIME type & moves uploaded PDF to uploads/pdfs/
      */
     private function processPdfUpload(array $file, string $bookIndex): string
@@ -326,6 +354,14 @@ if (!function_exists('restoreBook')) {
     {
         $service = new CatalogueService($pdo);
         $service->setDeletedStatus($bookId, false);
+    }
+}
+
+if (!function_exists('permanentlyDeleteBook')) {
+    function permanentlyDeleteBook(PDO $pdo, int $bookId): void
+    {
+        $service = new CatalogueService($pdo);
+        $service->permanentlyDeleteBook($bookId);
     }
 }
 

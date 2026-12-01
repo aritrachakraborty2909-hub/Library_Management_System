@@ -15,8 +15,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $newPassword     = $_POST['new_password'] ?? '';
     $confirmPassword = $_POST['confirm_password'] ?? '';
 
-    if (strlen($newPassword) < 6) {
-        $error = "Password must be at least 6 characters long.";
+    if (!preg_match('/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,}$/', $newPassword)) {
+        $error = "Password must be at least 8 characters long and include at least one uppercase letter, one lowercase letter, one number, and one special character.";
     } elseif ($newPassword !== $confirmPassword) {
         $error = "Passwords do not match. Please re-enter them.";
     } else {
@@ -42,27 +42,34 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Create New Password | The Reading Room</title>
-    <link rel="stylesheet" href="assets/style.css" />
-  </head>
-  <script>
-  function togglePassword(inputId, btn) {
-    const input = document.getElementById(inputId);
-    const eyeOpen = btn.querySelector('.eye-open');
-    const eyeClosed = btn.querySelector('.eye-closed');
+    <link rel="stylesheet" href="assets/style.css?v=17" />
+    <script>
+      (function() {
+        const savedTheme = localStorage.getItem('rr_theme') || 'default';
+        if (savedTheme !== 'default') {
+          document.documentElement.setAttribute('data-theme', savedTheme);
+        }
+      })();
 
-    if (input.type === 'password') {
-      input.type = 'text';
-      eyeOpen.classList.add('hidden');
-      eyeClosed.classList.remove('hidden');
-      btn.setAttribute('aria-label', 'Hide password');
-    } else {
-      input.type = 'password';
-      eyeOpen.classList.remove('hidden');
-      eyeClosed.classList.add('hidden');
-      btn.setAttribute('aria-label', 'Show password');
-    }
-  }
-</script>
+      function togglePassword(inputId, btn) {
+        const input = document.getElementById(inputId);
+        const eyeOpen = btn.querySelector('.eye-open');
+        const eyeClosed = btn.querySelector('.eye-closed');
+
+        if (input.type === 'password') {
+          input.type = 'text';
+          eyeOpen.classList.add('hidden');
+          eyeClosed.classList.remove('hidden');
+          btn.setAttribute('aria-label', 'Hide password');
+        } else {
+          input.type = 'password';
+          eyeOpen.classList.remove('hidden');
+          eyeClosed.classList.add('hidden');
+          btn.setAttribute('aria-label', 'Show password');
+        }
+      }
+    </script>
+  </head>
   <body>
     <div class="reading-room">
       <!-- Left Editorial Panel -->
@@ -133,63 +140,68 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
           <div class="login-fields">
             <label class="field">
-    <span>Enter new Password</span>
-    <div class="password-wrapper">
-      <input
-        type="password"
-        id="create-password"
-        name="create_password"
-        placeholder="Enter your password"
-        required
-      />
-      <button
-        type="button"
-        class="toggle-password-btn"
-        onclick="togglePassword('create-password', this)"
-        aria-label="Show password"
-      >
-        <!-- Open Eye SVG Icon -->
-        <svg class="eye-open" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-          <circle cx="12" cy="12" r="3"></circle>
-        </svg>
-        <!-- Closed/Slashed Eye SVG Icon (Hidden by default) -->
-        <svg class="eye-closed hidden" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
-          <line x1="1" y1="1" x2="23" y2="23"></line>
-        </svg>
-      </button>
-    </div>
-  </label>
+              <span>Enter new Password</span>
+              <div class="password-wrapper">
+                <input
+                  type="password"
+                  id="new-password"
+                  name="new_password"
+                  placeholder="Min 8 chars: A-Z, a-z, 0-9 & symbol"
+                  minlength="8"
+                  pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,}"
+                  title="Must contain at least 8 characters, including 1 uppercase letter, 1 lowercase letter, 1 number, and 1 special character."
+                  required
+                />
+                <button
+                  type="button"
+                  class="toggle-password-btn"
+                  onclick="togglePassword('new-password', this)"
+                  aria-label="Show password"
+                >
+                  <svg class="eye-open" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                  <svg class="eye-closed hidden" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                    <line x1="1" y1="1" x2="23" y2="23"></line>
+                  </svg>
+                </button>
+              </div>
+              <small style="color: #64748b; font-size: 0.78rem; margin-top: 4px; display: block;">
+                At least 8 characters with 1 uppercase, 1 lowercase, 1 number &amp; 1 special character.
+              </small>
+            </label>
+
             <label class="field">
-    <span>COnfirm your new Password</span>
-    <div class="password-wrapper">
-      <input
-        type="password"
-        id="confirm-password"
-        name="confirm_password"
-        placeholder="Enter your password"
-        required
-      />
-      <button
-        type="button"
-        class="toggle-password-btn"
-        onclick="togglePassword('confirm-password', this)"
-        aria-label="Show password"
-      >
-        <!-- Open Eye SVG Icon -->
-        <svg class="eye-open" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
-          <circle cx="12" cy="12" r="3"></circle>
-        </svg>
-        <!-- Closed/Slashed Eye SVG Icon (Hidden by default) -->
-        <svg class="eye-closed hidden" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
-          <line x1="1" y1="1" x2="23" y2="23"></line>
-        </svg>
-      </button>
-    </div>
-  </label>
+              <span>Confirm your new Password</span>
+              <div class="password-wrapper">
+                <input
+                  type="password"
+                  id="confirm-password"
+                  name="confirm_password"
+                  placeholder="Re-enter your new password"
+                  minlength="8"
+                  required
+                />
+                <button
+                  type="button"
+                  class="toggle-password-btn"
+                  onclick="togglePassword('confirm-password', this)"
+                  aria-label="Show password"
+                >
+                  <svg class="eye-open" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+                    <circle cx="12" cy="12" r="3"></circle>
+                  </svg>
+                  <svg class="eye-closed hidden" xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path>
+                    <line x1="1" y1="1" x2="23" y2="23"></line>
+                  </svg>
+                </button>
+              </div>
+            </label>
+          </div>
 
           <button class="primary-button" type="submit">Update Password</button>
 

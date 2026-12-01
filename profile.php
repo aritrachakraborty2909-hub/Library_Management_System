@@ -66,6 +66,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($fullName === '') {
         $errorMsg = 'Full name cannot be empty.';
+    } elseif ($phoneNumber !== '' && !preg_match('/^\d{10}$/', $phoneNumber)) {
+        $errorMsg = 'Contact number must be exactly 10 digits.';
     } else {
         if (isset($_FILES['profile_pic']) && $_FILES['profile_pic']['error'] !== UPLOAD_ERR_NO_FILE) {
             if ($_FILES['profile_pic']['error'] !== UPLOAD_ERR_OK) {
@@ -212,7 +214,7 @@ $hasValidPic = isValidProfilePic($member['profile_pic']);
 <nav class="navbar">
     <div class="brand">THE READING ROOM</div>
     <div>
-        <a href="index.php">Browse Books</a>
+        <a href="catalog.php">Browse Books</a>
         <?php if (!$isStaff): ?>
             <a href="my_loans.php">My Loans</a>
         <?php endif; ?>
@@ -315,8 +317,19 @@ $hasValidPic = isValidProfilePic($member['profile_pic']);
                 </div>
 
                 <div class="form-group">
-                    <label for="phone_number">Contact Number</label>
-                    <input type="tel" id="phone_number" name="phone_number" value="<?= htmlspecialchars($member['phone_number'] ?? '') ?>" placeholder="Add phone number">
+                    <label for="phone_number">Contact Number (10 digits)</label>
+                    <input
+                        type="tel"
+                        id="phone_number"
+                        name="phone_number"
+                        value="<?= htmlspecialchars($member['phone_number'] ?? '') ?>"
+                        placeholder="Add 10-digit mobile number"
+                        inputmode="numeric"
+                        maxlength="10"
+                        pattern="\d{10}"
+                        title="Contact number must be exactly 10 digits"
+                        oninput="this.value = this.value.replace(/\D/g, '').slice(0, 10);"
+                    >
                 </div>
 
                 <button type="submit" class="btn btn-full-width" style="margin-top: 4px;">Save Changes</button>

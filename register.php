@@ -9,15 +9,29 @@ if (isset($_SESSION['member_id'])) {
 }
 
 $error = '';
+$oldFullName = '';
+$oldEmail    = '';
+$oldPhone    = '';
 
 // Handle Registration submission (Module 0.1.2 Register Member)
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $password = $_POST['password'] ?? '';
+    $oldFullName     = trim($_POST['full_name'] ?? '');
+    $oldEmail        = trim($_POST['email'] ?? '');
+    $oldPhone        = trim($_POST['phone_number'] ?? '');
+    $password        = $_POST['password'] ?? '';
     $confirmPassword = $_POST['confirm_password'] ?? '';
 
-    if ($password !== $confirmPassword) {
+    if ($oldPhone !== '' && !preg_match('/^\d{10}$/', $oldPhone)) {
+        $error = 'Mobile number must be exactly 10 digits.';
+    } elseif (!preg_match('/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,}$/', $password)) {
+        $error = 'Password must be at least 8 characters long and include at least one uppercase letter, one lowercase letter, one number, and one special character.';
+    } elseif ($password !== $confirmPassword) {
         $error = 'Passwords do not match. Please re-enter them.';
     } else {
+        $_POST['full_name']    = $oldFullName;
+        $_POST['email']        = $oldEmail;
+        $_POST['phone_number'] = $oldPhone;
+
         $result = registerMember($pdo, $_POST);
         if ($result['success']) {
             header("Location: login.php?registered=1");
@@ -108,15 +122,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
           <div class="signup-fields">
             <label class="field full-width">
               <span>Full name</span>
-              <input type="text" name="full_name" placeholder="Enter your full name" required />
+              <input type="text" name="full_name" value="<?= htmlspecialchars($oldFullName) ?>" placeholder="Enter your full name" required />
             </label>
             <label class="field">
               <span>Email ID</span>
-              <input type="email" name="email" placeholder="you@example.com" required />
+              <input type="email" name="email" value="<?= htmlspecialchars($oldEmail) ?>" placeholder="you@example.com" required />
             </label>
             <label class="field">
               <span>Phone number</span>
-              <input type="tel" name="phone_number" placeholder="Enter phone number" />
+              <input
+                type="tel"
+                name="phone_number"
+                value="<?= htmlspecialchars($oldPhone) ?>"
+                placeholder="Enter mobile number"
+                inputmode="numeric"
+                maxlength="10"
+                pattern="\d{10}"
+                title="Mobile number must be exactly 10 digits"
+                oninput="this.value = this.value.replace(/\D/g, '').slice(0, 10);"
+              />
             </label>
 
             <div class="field full-width">
@@ -126,7 +150,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                   type="password"
                   id="register-password"
                   name="password"
-                  placeholder="Create your password"
+                  placeholder="Enter new password"
+                  minlength="8"
+                  pattern="(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,}"
+                  title="Must contain at least 8 characters, including 1 uppercase letter, 1 lowercase letter, 1 number, and 1 special character."
                   required
                 />
                 <button
@@ -147,6 +174,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                   </svg>
                 </button>
               </div>
+              <small style="color: #64748b; font-size: 0.78rem; margin-top: 4px; display: block;">
+                At least 8 characters with 1 uppercase, 1 lowercase, 1 number &amp; 1 special character.
+              </small>
             </div>
 
             <div class="field full-width">
@@ -157,6 +187,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                   id="confirm-password"
                   name="confirm_password"
                   placeholder="Re-enter your new password"
+                  minlength="8"
                   required
                 />
                 <button

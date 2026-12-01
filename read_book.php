@@ -7,22 +7,29 @@ if (!isset($_SESSION['member_id'])) {
     exit;
 }
 
-$memberId = (int) $_SESSION['member_id'];
-$role     = $_SESSION['role'] ?? 'Member';
-$bookId   = isset($_GET['book_id']) ? (int) $_GET['book_id'] : 0;
+$memberId   = (int) $_SESSION['member_id'];
+$role       = $_SESSION['role'] ?? 'Member';
+$bookId     = isset($_GET['book_id']) ? (int) $_GET['book_id'] : 0;
+$staffRoles = ['Librarian', 'Cataloger', 'System Manager'];
+$isStaff    = in_array($role, $staffRoles, true);
 
 if ($bookId <= 0) {
     header('Location: index.php');
     exit;
 }
 
-// Fetch book details
-$stmt = $pdo->prepare("
-    SELECT book_id, book_index, title, author, genre_category, pdf_path 
+// Fetch book details (staff can also preview soft-deleted books from the workbench)
+$sql = "
+    SELECT book_id, book_index, title, author, genre_category, pdf_path, is_deleted 
     FROM books 
-    WHERE book_id = :book_id AND is_deleted = FALSE
-    LIMIT 1
-");
+    WHERE book_id = :book_id
+";
+if (!$isStaff) {
+    $sql .= " AND is_deleted = FALSE";
+}
+$sql .= " LIMIT 1";
+
+$stmt = $pdo->prepare($sql);
 $stmt->execute([':book_id' => $bookId]);
 $book = $stmt->fetch(PDO::FETCH_ASSOC);
 
@@ -31,13 +38,11 @@ if (!$book || empty($book['pdf_path'])) {
 }
 
 // Role-based access verification:
-// - Librarian: direct read access from the catalog
+// - Staff (Librarian, Cataloger, System Manager): direct read/preview access
 // - Member: requires an active Issued loan
-// - Cataloger / System Manager: blocked from reading books
-$isLibrarian = ($role === 'Librarian');
-$loanInfo    = null;
+$loanInfo = null;
 
-if (!$isLibrarian) {
+if (!$isStaff) {
     if ($role !== 'Member') {
         header('Location: index.php');
         exit;
@@ -64,7 +69,18 @@ if (!$isLibrarian) {
     }
 }
 
-$backUrl   = $isLibrarian ? 'index.php' : 'my_loans.php';
+$workbenchRoles = ['Cataloger', 'System Manager'];
+if (in_array($role, $workbenchRoles, true)) {
+    $backUrl   = 'admin_dashboard.php';
+    $backLabel = '&larr; Back to Workbench';
+} elseif ($role === 'Librarian') {
+    $backUrl   = 'index.php';
+    $backLabel = '&larr; Back to Shelf';
+} else {
+    $backUrl   = 'my_loans.php';
+    $backLabel = '&larr; Back to Shelf';
+}
+
 $streamUrl = 'stream_pdf.php?book_id=' . urlencode((string) $book['book_id']);
 ?>
 <!DOCTYPE html>
@@ -73,13 +89,21 @@ $streamUrl = 'stream_pdf.php?book_id=' . urlencode((string) $book['book_id']);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Reading: <?= htmlspecialchars($book['title']) ?> — The Reading Room</title>
-    <link rel="stylesheet" href="assets/style.css?v=13">
+    <link rel="stylesheet" href="assets/style.css?v=16">
+    <script>
+      (function() {
+        const savedTheme = localStorage.getItem('rr_theme') || 'default';
+        if (savedTheme !== 'default') {
+          document.documentElement.setAttribute('data-theme', savedTheme);
+        }
+      })();
+    </script>
 </head>
 <body class="reader-body">
 
     <header class="reader-header">
         <div class="reader-left">
-            <a href="<?= htmlspecialchars($backUrl) ?>" class="btn-back">&larr; Back to Shelf</a>
+            <a href="<?= htmlspecialchars($backUrl) ?>" class="btn-back"><?= $backLabel ?></a>
             <div class="book-meta">
                 <div class="book-title">
                     [<?= htmlspecialchars($book['book_index']) ?>] <?= htmlspecialchars($book['title']) ?>
@@ -91,8 +115,8 @@ $streamUrl = 'stream_pdf.php?book_id=' . urlencode((string) $book['book_id']);
         </div>
 
         <div class="reader-right">
-            <?php if ($isLibrarian): ?>
-                <span class="loan-badge">Librarian Access</span>
+            <?php if ($isStaff): ?>
+                <span class="loan-badge"><?= htmlspecialchars($role) ?> Preview</span>
             <?php elseif ($loanInfo): ?>
                 <span class="loan-badge">
                     Due: <?= htmlspecialchars(date('M d, Y', strtotime($loanInfo['due_date']))) ?>

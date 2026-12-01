@@ -1,6 +1,6 @@
 <?php
 // admin_dashboard.php
-// Staff Workbench: Add Books + PDF Upload, Link/Replace PDFs on Existing Books & Soft-Delete
+// Staff Workbench: Add Books + PDF Upload, Link/Replace PDFs on Existing Books, Soft-Delete/Restore & Permanent Delete
 session_start();
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/services/CatalogueService.php';
@@ -52,6 +52,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $flashMessage = $isDeleted ? "Book soft-deleted from public catalog." : "Book restored to public catalog.";
                 $flashType = 'success';
                 break;
+
+            case 'permanent_delete':
+                $bookId = (int) ($_POST['book_id'] ?? 0);
+                $catalogueService->permanentlyDeleteBook($bookId);
+                $flashMessage = "Book and all associated records permanently deleted.";
+                $flashType = 'success';
+                break;
         }
     } catch (Throwable $e) {
         $flashMessage = 'Error: ' . $e->getMessage();
@@ -75,7 +82,7 @@ foreach (array_keys(CatalogueService::GENRE_PREFIXES) as $genreName) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Staff Workbench — The Reading Room</title>
-    <link rel="stylesheet" href="assets/style.css?v=13">
+    <link rel="stylesheet" href="assets/style.css?v=16">
     <script>
       (function() {
         const savedTheme = localStorage.getItem('rr_theme') || 'default';
@@ -90,7 +97,7 @@ foreach (array_keys(CatalogueService::GENRE_PREFIXES) as $genreName) {
     <nav class="top-nav">
         <a href="index.php" class="brand">The Reading Room — Staff Workbench</a>
         <div class="nav-links">
-            <a href="index.php">Public Catalog</a>
+            <a href="catalog.php">Public Catalog</a>
             <a href="admin_dashboard.php" class="active">Workbench (<?= htmlspecialchars($role === 'Librarian' ? 'Cataloger' : $role) ?>)</a>
             <a href="index.php?action=logout">Back to Dashboard</a>
         </div>
@@ -231,14 +238,26 @@ foreach (array_keys(CatalogueService::GENRE_PREFIXES) as $genreName) {
                                     </form>
                                 </td>
                                 <td>
-                                    <form method="POST">
-                                        <input type="hidden" name="action" value="toggle_delete">
-                                        <input type="hidden" name="book_id" value="<?= (int) $bk['book_id'] ?>">
-                                        <input type="hidden" name="is_deleted" value="<?= $bk['is_deleted'] ? '0' : '1' ?>">
-                                        <button type="submit" class="btn btn-sm <?= $bk['is_deleted'] ? '' : 'btn-outline' ?>">
-                                            <?= $bk['is_deleted'] ? 'Restore' : 'Soft-Delete' ?>
-                                        </button>
-                                    </form>
+                                    <div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-start;">
+                                        <form method="POST">
+                                            <input type="hidden" name="action" value="toggle_delete">
+                                            <input type="hidden" name="book_id" value="<?= (int) $bk['book_id'] ?>">
+                                            <input type="hidden" name="is_deleted" value="<?= $bk['is_deleted'] ? '0' : '1' ?>">
+                                            <button type="submit" class="btn btn-sm <?= $bk['is_deleted'] ? '' : 'btn-outline' ?>">
+                                                <?= $bk['is_deleted'] ? 'Restore' : 'Soft-Delete' ?>
+                                            </button>
+                                        </form>
+
+                                        <?php if ($bk['is_deleted']): ?>
+                                            <form method="POST" onsubmit="return confirm('PERMANENTLY delete \'<?= htmlspecialchars(addslashes($bk['title'])) ?>\'? This will erase the book, its PDF, and all loan/wishlist history everywhere and cannot be undone.');">
+                                                <input type="hidden" name="action" value="permanent_delete">
+                                                <input type="hidden" name="book_id" value="<?= (int) $bk['book_id'] ?>">
+                                                <button type="submit" class="btn btn-danger btn-sm">
+                                                    Delete Permanently
+                                                </button>
+                                            </form>
+                                        <?php endif; ?>
+                                    </div>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
