@@ -81,7 +81,7 @@ ksort($genreStacks);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Complete Inventory | The Reading Room</title>
-    <link rel="stylesheet" href="assets/style.css?v=16">
+    <link rel="stylesheet" href="assets/style.css?v=18">
     <script>
       (function() {
         const savedTheme = localStorage.getItem('rr_theme') || 'default';
@@ -103,6 +103,9 @@ ksort($genreStacks);
         <?php endif; ?>
         <?php if ($canAccessWorkbench): ?>
             <a href="admin_dashboard.php" class="nav-staff-link">Staff Dashboard</a>
+        <?php endif; ?>
+        <?php if ($isLibrarian): ?>
+            <a href="librarian_dashboard.php" class="nav-staff-link">Librarian Dashboard</a>
         <?php endif; ?>
 
         <?php if (isset($_SESSION['member_id'])): ?>

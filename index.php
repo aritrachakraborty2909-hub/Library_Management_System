@@ -69,7 +69,7 @@ $totalCatalogCount = count($books);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>The Reading Room | Library Management System</title>
-    <link rel="stylesheet" href="assets/style.css?v=16">
+    <link rel="stylesheet" href="assets/style.css?v=18">
     <script>
       (function() {
         const savedTheme = localStorage.getItem('rr_theme') || 'default';
@@ -91,6 +91,9 @@ $totalCatalogCount = count($books);
         <?php endif; ?>
         <?php if ($canAccessWorkbench): ?>
             <a href="admin_dashboard.php" class="nav-staff-link">Staff Dashboard</a>
+        <?php endif; ?>
+        <?php if ($isLibrarian): ?>
+            <a href="librarian_dashboard.php" class="nav-staff-link">Librarian Dashboard</a>
         <?php endif; ?>
 
         <?php if (isset($_SESSION['member_id'])): ?>
@@ -229,7 +232,7 @@ $totalCatalogCount = count($books);
         <!-- Main See More CTA Button -->
         <div class="see-all-cta-wrap">
             <a href="catalog.php" class="btn btn-see-all-main">
-                See More &mdash; Browse Complete Inventory (<?= $totalCatalogCount ?> Books) &rarr;
+                Browse Complete Inventory
             </a>
         </div>
     <?php endif; ?>
@@ -240,7 +243,7 @@ $totalCatalogCount = count($books);
         <h2 style="margin: 0;">Frequently Asked Questions</h2>
 
         <div class="faq-grid">
-            <details class="faq-item" open>
+            <details class="faq-item">
                 <summary>How many books can I borrow at once?</summary>
                 <p>Each active member can borrow up to 5 digital editions simultaneously. Once you return an active loan from your Loans page, your borrowing slot frees up immediately.</p>
             </details>
@@ -292,6 +295,9 @@ $totalCatalogCount = count($books);
                     <?php endif; ?>
                     <?php if ($canAccessWorkbench): ?>
                         <li><a href="admin_dashboard.php">Staff Dashboard</a></li>
+                    <?php endif; ?>
+                    <?php if ($isLibrarian): ?>
+                        <li><a href="librarian_dashboard.php">Librarian Dashboard</a></li>
                     <?php endif; ?>
                     <li><a href="index.php?action=logout">Logout</a></li>
                 <?php else: ?>

@@ -149,6 +149,7 @@ $staffRoles         = ['Librarian', 'Cataloger', 'System Manager'];
 
 $canAccessWorkbench = in_array($member['role'] ?? '', $workbenchRoles, true);
 $isStaff            = in_array($member['role'] ?? '', $staffRoles, true);
+$isLibrarian        = ($member['role'] ?? '') === 'Librarian';
 
 // 4 & 5. Fetch Loans & Wishlist only for regular Members
 $borrowedBooks = [];
@@ -198,7 +199,7 @@ $hasValidPic = isValidProfilePic($member['profile_pic']);
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title><?= htmlspecialchars($member['full_name']) ?> — Profile | The Reading Room</title>
-    <link rel="stylesheet" href="assets/style.css?v=13">
+    <link rel="stylesheet" href="assets/style.css?v=18">
     <script>
       // Apply saved theme before paint to prevent flash
       (function() {
@@ -214,12 +215,16 @@ $hasValidPic = isValidProfilePic($member['profile_pic']);
 <nav class="navbar">
     <div class="brand">THE READING ROOM</div>
     <div>
+        <a href="index.php">Home</a>
         <a href="catalog.php">Browse Books</a>
         <?php if (!$isStaff): ?>
             <a href="my_loans.php">My Loans</a>
         <?php endif; ?>
         <?php if ($canAccessWorkbench): ?>
             <a href="admin_dashboard.php" class="nav-staff-link">Staff Dashboard</a>
+        <?php endif; ?>
+        <?php if ($isLibrarian): ?>
+            <a href="librarian_dashboard.php" class="nav-staff-link">Librarian Dashboard</a>
         <?php endif; ?>
         <a href="profile.php" class="nav-profile-pill" title="Edit Profile">
             <?php if ($hasValidPic): ?>
