@@ -192,7 +192,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <label class="field full-width">
               <span>Select Role</span>
               <select id="role-select" name="role" onchange="toggleReferralField()" required>
-                <option value="Member" <?= $oldRole === 'Member' ? 'selected' : '' ?>>Library Member (₹499 / Year Membership)</option>
+                <option value="Member" <?= $oldRole === 'Member' ? 'selected' : '' ?>>Library Member </option>
                 <option value="Librarian" <?= $oldRole === 'Librarian' ? 'selected' : '' ?>>Librarian</option>
                 <option value="Cataloger" <?= $oldRole === 'Cataloger' ? 'selected' : '' ?>>Cataloger</option>
               </select>
