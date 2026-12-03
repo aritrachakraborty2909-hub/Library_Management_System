@@ -340,6 +340,15 @@ $hasValidPic = isValidProfilePic($member['profile_pic']);
                 <button type="submit" class="btn btn-full-width" style="margin-top: 4px;">Save Changes</button>
             </form>
 
+            <!-- Membership Options --->
+             <?php if (($_SESSION['role'] ?? 'Member') === 'Member'): ?>
+                <div class="profile-membership-action">
+                    <a href="membership.php" class="btn btn-outline btn-full-width">
+                        Membership
+                    </a>
+                </div>
+            <?php endif; ?>
+
             <!-- Bottom: Appearance / Reading Themes -->
             <div class="theme-switcher-box">
                 <hr class="profile-divider">

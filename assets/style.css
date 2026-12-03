@@ -3664,3 +3664,279 @@ body.reader-body {
     display: none !important;
   }
 }
+
+/* ==========================================================================
+   MEMBERSHIP PAGE, PROFILE ACTION & MULTI-PLAN CHECKOUT STYLES
+   ========================================================================== */
+
+.profile-membership-action {
+  margin-top: 10px;
+}
+
+.pay-landing-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+/* Membership Page (membership.php) */
+.mem-page-container {
+  max-width: 960px;
+  margin: 24px auto 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.mem-top-bar {
+  display: flex;
+  justify-content: flex-start;
+}
+
+.mem-hero {
+  height: auto;
+  min-height: 150px;
+  padding: 28px 24px;
+}
+
+.mem-overview-card,
+.mem-history-card {
+  padding: 24px 28px;
+}
+
+.mem-header-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  flex-wrap: wrap;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--parchment-border, #e2e8f0);
+}
+
+.mem-title {
+  margin: 4px 0;
+  border: none !important;
+  padding: 0 !important;
+}
+
+.mem-subtext {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted-ink, #64748b);
+}
+
+.mem-status-pill {
+  display: inline-block;
+  padding: 5px 14px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.mem-status-active {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.mem-status-expired {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.mem-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 14px;
+  margin: 20px 0;
+}
+
+.mem-stat-box {
+  padding: 14px 16px;
+  border-radius: 10px;
+  background: rgba(30, 58, 95, 0.04);
+  border: 1px solid var(--parchment-border, #e2e8f0);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.mem-stat-label {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted-ink, #64748b);
+}
+
+.mem-stat-value {
+  font-size: 1rem;
+  color: var(--ink-text, #0f172a);
+}
+
+.text-danger {
+  color: #dc2626 !important;
+}
+
+.mem-renew-box {
+  margin-top: 8px;
+  padding: 18px 20px;
+  border-radius: 12px;
+  background: rgba(30, 58, 95, 0.06);
+  border: 1.5px solid rgba(30, 58, 95, 0.18);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+
+.mem-renew-info {
+  flex: 1 1 320px;
+}
+
+.mem-renew-info h3 {
+  margin: 0 0 6px;
+  font-size: 1.08rem;
+}
+
+.mem-renew-info p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--muted-ink, #475569);
+}
+
+.mem-renew-form {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.mem-plan-select {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--parchment-border, #cbd5e1);
+  background: var(--parchment-card, #ffffff);
+  color: var(--ink-text, #0f172a);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.mem-history-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.mem-history-head h2 {
+  margin: 0 !important;
+  border: none !important;
+  padding: 0 !important;
+  font-size: 1.15rem;
+}
+
+.mem-tx-count {
+  font-size: 0.85rem;
+  color: var(--muted-ink, #64748b);
+}
+
+.mem-empty-msg {
+  color: var(--muted-ink, #64748b);
+  margin: 8px 0 0;
+}
+
+/* Plan Selector Cards (payment_gateway.php) */
+.pay-plan-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin-top: 4px;
+}
+
+@media (max-width: 520px) {
+  .pay-plan-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.pay-plan-option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 14px;
+  border: 1.5px solid var(--parchment-border, #cbd5e1);
+  border-radius: 10px;
+  background: var(--parchment-card, #ffffff);
+  cursor: pointer;
+  transition: border-color 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+}
+
+.pay-plan-option input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pay-plan-option:hover {
+  border-color: var(--espresso-dark, #1e3a5f);
+}
+
+.pay-plan-option.is-selected {
+  border-color: var(--espresso-dark, #1e3a5f);
+  background: rgba(30, 58, 95, 0.06);
+  box-shadow: 0 0 0 2px rgba(30, 58, 95, 0.14);
+}
+
+.pay-plan-title {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-text, #0f172a);
+}
+
+.pay-plan-price {
+  font-size: 1.2rem;
+  font-weight: 700;
+  color: var(--espresso-dark, #1e3a5f);
+}
+
+.pay-plan-exp {
+  font-size: 0.74rem;
+  color: var(--muted-ink, #64748b);
+}
+
+/* Dark Mode Support */
+:root[data-theme="dark"] .mem-stat-box,
+:root[data-theme="dark"] .mem-renew-box {
+  background: rgba(56, 189, 248, 0.07);
+  border-color: rgba(56, 189, 248, 0.22);
+}
+
+:root[data-theme="dark"] .mem-stat-value {
+  color: #f1f5f9;
+}
+
+:root[data-theme="dark"] .mem-plan-select,
+:root[data-theme="dark"] .pay-plan-option {
+  background: #0f172a;
+  color: #f1f5f9;
+  border-color: rgba(56, 189, 248, 0.3);
+}
+
+:root[data-theme="dark"] .pay-plan-option.is-selected {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.12);
+  box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.2);
+}
+
+:root[data-theme="dark"] .pay-plan-title {
+  color: #f1f5f9;
+}
+
+:root[data-theme="dark"] .pay-plan-price {
+  color: #38bdf8;
+}

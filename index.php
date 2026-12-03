@@ -132,6 +132,24 @@ $totalCatalogCount = count($books);
 </section>
 
 <main class="container">
+
+    <?php if (isset($_GET['payment']) && $_GET['payment'] === 'success' && !empty($_SESSION['last_payment_receipt'])):
+        $rcpt = $_SESSION['last_payment_receipt'];
+    ?>
+
+    <div class="alert-banner alert-success pay-landing-banner">
+        <span>
+            <strong>Payment Successful!</strong> Your membership is active until
+            <strong><?= htmlspecialchars($rcpt['valid_until']) ?></strong>
+            (Ref: <code><?= htmlspecialchars($rcpt['receipt_ref']) ?></code>).
+        </span>
+        <a href="payment_gateway.php?download_receipt=1" class="btn btn-sm">
+            &#8595; Download Receipt (PDF)
+        </a>
+    </div>
+    <?php endif; ?>
+
+
     <div class="landing-section-header">
         <div>
             <span class="landing-eyebrow">CURATED COLLECTIONS</span>
