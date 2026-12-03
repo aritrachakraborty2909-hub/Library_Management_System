@@ -10,9 +10,43 @@ if (!isset($_SESSION['member_id']) || !in_array($_SESSION['role'] ?? '', $allowe
     exit;
 }
 
-$role          = $_SESSION['role'];
-$searchQuery   = trim($_GET['q'] ?? '');
-$statusFilter  = trim($_GET['status'] ?? 'all'); // all | Issued | Pending | Returned | Overdue
+// Forcefully auto-return any expired 14-day loans & restore book copy counts before loading ledger
+if (function_exists('syncExpiredLoansAutoReturn')) {
+    syncExpiredLoansAutoReturn($pdo);
+} else {
+    $pdo->beginTransaction();
+    try {
+        $pdo->exec("
+            WITH expired_loans AS (
+                UPDATE borrowings
+                SET loan_status = 'Returned',
+                    return_date = due_date::date
+                WHERE loan_status = 'Issued'
+                  AND return_date IS NULL
+                  AND due_date::date < CURRENT_DATE
+                RETURNING book_id
+            ),
+            copy_increments AS (
+                SELECT book_id, COUNT(*)::int AS returned_count
+                FROM expired_loans
+                GROUP BY book_id
+            )
+            UPDATE books b
+            SET available_copies = b.available_copies + ci.returned_count
+            FROM copy_increments ci
+            WHERE b.book_id = ci.book_id
+        ");
+        $pdo->commit();
+    } catch (Throwable $e) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+    }
+}
+
+$role             = $_SESSION['role'];
+$searchQuery      = trim($_GET['q'] ?? '');
+$statusFilter     = trim($_GET['status'] ?? 'all'); // all | Issued | Pending | Returned
 $selectedMemberId = isset($_GET['member_id']) ? (int) $_GET['member_id'] : 0;
 $selectedBookId   = isset($_GET['book_id']) ? (int) $_GET['book_id'] : 0;
 
@@ -21,7 +55,6 @@ $statsStmt = $pdo->query("
     SELECT
         COUNT(*) AS total_records,
         COUNT(*) FILTER (WHERE loan_status = 'Issued' AND return_date IS NULL) AS active_loans,
-        COUNT(*) FILTER (WHERE loan_status = 'Issued' AND return_date IS NULL AND due_date < CURRENT_DATE) AS overdue_loans,
         COUNT(*) FILTER (WHERE loan_status = 'Returned' OR return_date IS NOT NULL) AS returned_loans,
         COUNT(*) FILTER (WHERE loan_status = 'Pending') AS pending_loans
     FROM borrowings
@@ -87,8 +120,6 @@ if ($searchQuery !== '') {
 
 if ($statusFilter === 'Issued') {
     $sql .= " AND br.loan_status = 'Issued' AND br.return_date IS NULL";
-} elseif ($statusFilter === 'Overdue') {
-    $sql .= " AND br.loan_status = 'Issued' AND br.return_date IS NULL AND br.due_date < CURRENT_DATE";
 } elseif ($statusFilter === 'Returned') {
     $sql .= " AND (br.loan_status = 'Returned' OR br.return_date IS NOT NULL)";
 } elseif ($statusFilter === 'Pending') {
@@ -118,13 +149,12 @@ foreach ($records as $row) {
     $mid = (int) $row['member_id'];
     if (!isset($memberSummary[$mid])) {
         $memberSummary[$mid] = [
-            'member_id'   => $mid,
-            'full_name'   => $row['member_name'],
-            'email'       => $row['member_email'],
-            'total'       => 0,
-            'active'      => 0,
-            'returned'    => 0,
-            'overdue'     => 0,
+            'member_id' => $mid,
+            'full_name' => $row['member_name'],
+            'email'     => $row['member_email'],
+            'total'     => 0,
+            'active'    => 0,
+            'returned'  => 0,
         ];
     }
     $memberSummary[$mid]['total']++;
@@ -146,15 +176,11 @@ foreach ($records as $row) {
 
     $isReturned = ($row['loan_status'] === 'Returned' || !empty($row['return_date']));
     $isActive   = ($row['loan_status'] === 'Issued' && empty($row['return_date']));
-    $isOverdue  = ($isActive && strtotime($row['due_date']) < strtotime(date('Y-m-d')));
 
     if ($isReturned) {
         $memberSummary[$mid]['returned']++;
     } elseif ($isActive) {
         $memberSummary[$mid]['active']++;
-        if ($isOverdue) {
-            $memberSummary[$mid]['overdue']++;
-        }
         $bookSummary[$bid]['active_holders'][] = $row['member_name'];
     }
 }
@@ -369,7 +395,6 @@ $allBooks   = $pdo->query("SELECT book_id, book_index, title FROM books ORDER BY
                                 <?php
                                     $isReturned = ($row['loan_status'] === 'Returned' || !empty($row['return_date']));
                                     $isActive   = ($row['loan_status'] === 'Issued' && empty($row['return_date']));
-                                    $isOverdue  = ($isActive && strtotime($row['due_date']) < strtotime(date('Y-m-d')));
                                 ?>
                                 <tr class="<?= $isActive ? 'lib-row-active' : '' ?>">
                                     <td><code>#<?= (int) $row['borrowing_id'] ?></code></td>
@@ -401,12 +426,10 @@ $allBooks   = $pdo->query("SELECT book_id, book_index, title FROM books ORDER BY
                                         <?php endif; ?>
                                     </td>
                                     <td>
-                                        <?php if ($isOverdue): ?>
-                                            <span class="lib-pill lib-pill-overdue">Active (Overdue)</span>
+                                        <?php if ($isReturned): ?>
+                                            <span class="lib-pill lib-pill-returned">Returned</span>
                                         <?php elseif ($isActive): ?>
                                             <span class="lib-pill lib-pill-active">Active (Issued)</span>
-                                        <?php elseif ($isReturned): ?>
-                                            <span class="lib-pill lib-pill-returned">Returned</span>
                                         <?php else: ?>
                                             <span class="lib-pill lib-pill-pending"><?= htmlspecialchars($row['loan_status']) ?></span>
                                         <?php endif; ?>

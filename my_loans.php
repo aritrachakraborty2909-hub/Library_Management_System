@@ -66,17 +66,10 @@ $allLoans = $loansStmt->fetchAll(PDO::FETCH_ASSOC);
 // 4. Separate Active/Pending Loans from Returned History
 $activeLoans = [];
 $pastLoans   = [];
-$today       = new DateTimeImmutable('today');
 
 foreach ($allLoans as $loan) {
     if ($loan['loan_status'] === 'Issued' || $loan['loan_status'] === 'Pending') {
-        $dueDate     = new DateTimeImmutable(date('Y-m-d', strtotime($loan['due_date'])));
-        $daysOverdue = ($loan['loan_status'] === 'Issued' && $today > $dueDate)
-            ? (int) $dueDate->diff($today)->days
-            : 0;
-
-        $loan['days_overdue'] = $daysOverdue;
-        $activeLoans[]        = $loan;
+        $activeLoans[] = $loan;
     } else {
         $pastLoans[] = $loan;
     }
@@ -102,13 +95,13 @@ if (isset($_GET['borrowed'])) {
     $bannerType = 'error';
     switch ($_GET['error']) {
         case 'no_active_loan':
-            $bannerMessage = 'Access Denied: You must have an active issued loan for that book to open the digital reader.';
+            $bannerMessage = 'Access Denied: Your 14-day loan period has ended or you do not have an active issued loan for that book.';
             break;
         case 'limit_reached':
             $bannerMessage = "Borrowing limit reached ({$maxLimit} books). Please return a book before borrowing another.";
             break;
         case 'account_locked':
-            $bannerMessage = 'Your account is currently locked due to overdue items or pending verification.';
+            $bannerMessage = 'Your account is currently inactive or pending membership renewal.';
             break;
         case 'invalid_loan':
             $bannerMessage = 'Unable to return book: Active loan record not found.';
@@ -184,7 +177,7 @@ if (isset($_GET['borrowed'])) {
         <div class="section-header">
             <h2>Active Loans & Digital Editions</h2>
             <span class="section-counter">
-                Digital PDF access remains active until the book is returned
+                Books are automatically returned after their 14-day loan period
             </span>
         </div>
 
@@ -196,8 +189,7 @@ if (isset($_GET['borrowed'])) {
         <?php else: ?>
             <div class="loan-list">
                 <?php foreach ($activeLoans as $loan): ?>
-                    <?php $isOverdue = ($loan['days_overdue'] > 0); ?>
-                    <article class="loan-card <?= $isOverdue ? 'is-overdue' : '' ?>">
+                    <article class="loan-card">
                         <div class="loan-info">
                             <span class="book-index-tag"><?= htmlspecialchars($loan['book_index']) ?></span>
                             <span class="book-index-tag book-genre-tag"><?= htmlspecialchars($loan['genre_category']) ?></span>
@@ -206,11 +198,8 @@ if (isset($_GET['borrowed'])) {
 
                             <div class="loan-dates">
                                 <span>Issued: <strong><?= htmlspecialchars(date('M d, Y', strtotime($loan['issue_date']))) ?></strong></span>
-                                <span class="due-pill <?= $isOverdue ? 'overdue' : '' ?>">
-                                    Due: <?= htmlspecialchars(date('M d, Y', strtotime($loan['due_date']))) ?>
-                                    <?php if ($isOverdue): ?>
-                                        (<?= (int) $loan['days_overdue'] ?> day<?= $loan['days_overdue'] > 1 ? 's' : '' ?> overdue)
-                                    <?php endif; ?>
+                                <span class="due-pill">
+                                    Auto-Return Date: <?= htmlspecialchars(date('M d, Y', strtotime($loan['due_date']))) ?>
                                 </span>
                             </div>
                         </div>

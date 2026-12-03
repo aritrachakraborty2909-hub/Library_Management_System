@@ -171,6 +171,7 @@ if (!$isStaff) {
         JOIN books bk ON br.book_id = bk.book_id
         WHERE br.member_id = :mid 
           AND br.loan_status IN ('Issued', 'Pending')
+          AND br.due_date > CURRENT_TIMESTAMP
         ORDER BY br.issue_date DESC, br.borrowing_id DESC
     ");
     $loansStmt->execute([':mid' => $memberId]);
@@ -201,7 +202,6 @@ $hasValidPic = isValidProfilePic($member['profile_pic']);
     <title><?= htmlspecialchars($member['full_name']) ?> — Profile | The Reading Room</title>
     <link rel="stylesheet" href="assets/style.css?v=18">
     <script>
-      // Apply saved theme before paint to prevent flash
       (function() {
         const savedTheme = localStorage.getItem('rr_theme') || 'default';
         if (savedTheme !== 'default') {
@@ -340,8 +340,8 @@ $hasValidPic = isValidProfilePic($member['profile_pic']);
                 <button type="submit" class="btn btn-full-width" style="margin-top: 4px;">Save Changes</button>
             </form>
 
-            <!-- Membership Options --->
-             <?php if (($_SESSION['role'] ?? 'Member') === 'Member'): ?>
+            <!-- Membership Options -->
+            <?php if (($_SESSION['role'] ?? 'Member') === 'Member'): ?>
                 <div class="profile-membership-action">
                     <a href="membership.php" class="btn btn-outline btn-full-width">
                         Membership

@@ -19,8 +19,9 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || empty($_POST['book_id'])) {
     exit;
 }
 
-$memberId = (int)$_SESSION['member_id'];
-$bookId   = (int)$_POST['book_id'];
+$memberId     = (int)$_SESSION['member_id'];
+$bookId       = (int)$_POST['book_id'];
+$loanInterval = defined('LOAN_DURATION_INTERVAL') ? LOAN_DURATION_INTERVAL : '14 days';
 
 try {
     // Start an atomic PostgreSQL transaction so stock decrement & loan creation succeed or fail together
@@ -44,7 +45,7 @@ try {
 
     if ($member['account_status'] !== 'Active') {
         $pdo->rollBack();
-        header("Location: my_loans.php?err=" . urlencode("Your account is not active or is locked due to overdue items."));
+        header("Location: my_loans.php?err=" . urlencode("Your account is not active or requires membership renewal."));
         exit;
     }
 
@@ -52,7 +53,9 @@ try {
     $countStmt = $pdo->prepare("
         SELECT COUNT(*) 
         FROM borrowings 
-        WHERE member_id = :mid AND loan_status IN ('Pending', 'Issued')
+        WHERE member_id = :mid 
+          AND loan_status IN ('Pending', 'Issued')
+          AND due_date > CURRENT_TIMESTAMP
     ");
     $countStmt->execute([':mid' => $memberId]);
     $activeCount = (int)$countStmt->fetchColumn();
@@ -67,7 +70,10 @@ try {
     $dupStmt = $pdo->prepare("
         SELECT COUNT(*) 
         FROM borrowings 
-        WHERE member_id = :mid AND book_id = :bid AND loan_status IN ('Pending', 'Issued')
+        WHERE member_id = :mid 
+          AND book_id = :bid 
+          AND loan_status IN ('Pending', 'Issued')
+          AND due_date > CURRENT_TIMESTAMP
     ");
     $dupStmt->execute([':mid' => $memberId, ':bid' => $bookId]);
     if ((int)$dupStmt->fetchColumn() > 0) {
@@ -100,12 +106,16 @@ try {
     ");
     $decStmt->execute([':bid' => $bookId]);
 
-    // 6. Insert new loan record in D3 Borrowing Store (14-day loan period)
+    // 6. Insert new loan record in D3 Borrowing Store using LOAN_DURATION_INTERVAL ('14 days' or '5 minutes')
     $loanStmt = $pdo->prepare("
         INSERT INTO borrowings (member_id, book_id, issue_date, due_date, loan_status)
-        VALUES (:mid, :bid, CURRENT_DATE, CURRENT_DATE + INTERVAL '14 days', 'Issued')
+        VALUES (:mid, :bid, CURRENT_DATE, CURRENT_TIMESTAMP + CAST(:loan_interval AS INTERVAL), 'Issued')
     ");
-    $loanStmt->execute([':mid' => $memberId, ':bid' => $bookId]);
+    $loanStmt->execute([
+        ':mid'           => $memberId,
+        ':bid'           => $bookId,
+        ':loan_interval' => $loanInterval,
+    ]);
 
     // Commit both database updates atomically
     $pdo->commit();
@@ -120,4 +130,3 @@ try {
     header("Location: my_loans.php?err=" . urlencode("Could not process borrow request. Please try again."));
     exit;
 }
-?>
