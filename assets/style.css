@@ -184,7 +184,6 @@ img {
 5. Universal Navigation Bar (Unified for index, admin, librarian & loans)
    -------------------------------------------------------------------------- */
 .navbar,
-.top-nav,
 .topbar {
   background-color: var(--espresso-dark);
   color: #fffaf0;
@@ -198,7 +197,6 @@ img {
 }
 
 .navbar .brand,
-.top-nav .brand,
 .topbar .brand,
 .topbar > div:first-child {
   font-family: var(--font-serif);
@@ -212,7 +210,6 @@ img {
 }
 
 .navbar > div,
-.top-nav .nav-links,
 .topbar > div:last-child {
   display: flex;
   align-items: center;
@@ -220,7 +217,6 @@ img {
 }
 
 .navbar a,
-.top-nav .nav-links a,
 .topbar a {
   color: #f3e7cb;
   text-decoration: none;
@@ -233,8 +229,6 @@ img {
 }
 
 .navbar a:hover,
-.top-nav .nav-links a:hover,
-.top-nav .nav-links a.active,
 .topbar a:hover {
   background-color: rgba(255, 255, 255, 0.16);
   color: #ffffff;
@@ -277,7 +271,11 @@ img {
   background-size: cover;
   background-position: center;
   background-repeat: no-repeat;
-  padding: 46px 20px 42px;
+  padding: 95px 20px 90px; /* Increased vertical padding to make the hero banner taller */
+  min-height: 340px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   text-align: center;
 }
 
@@ -1637,7 +1635,6 @@ body.reader-body {
   }
 
   .navbar,
-  .top-nav,
   .topbar {
     flex-direction: column;
     align-items: flex-start;
@@ -1645,7 +1642,6 @@ body.reader-body {
   }
 
   .navbar > div,
-  .top-nav .nav-links,
   .topbar > div:last-child {
     flex-wrap: wrap;
     gap: 8px;
@@ -1723,46 +1719,60 @@ body.reader-body {
 .navbar > div {
   display: flex;
   align-items: center;
-  gap: 14px;
+  gap: 10px; /* Increased gap between navbar links/buttons */
 }
 
-.nav-profile-pill {
+.navbar > div > a {
+  font-size: 20px; /* Slightly larger text */
+  font-weight: 500;
+  padding: 7px 14px; /* Larger clickable area / button size */
+  border-radius: 8px;
+  margin-left: 0;
+  transition: background-color 0.18s ease, transform 0.18s ease;
+}
+
+.navbar > div > a.nav-profile-pill {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
-  padding: 4px 12px 4px 5px;
+  gap: 10px;
+  padding: 5px 14px 5px 6px; 
   border-radius: 999px;
   background-color: rgba(255, 255, 255, 0.12);
   color: #ffffff !important;
   text-decoration: none;
   font-size: 0.9rem;
   font-weight: 500;
+  margin-left: 0px;
   transition: background-color 0.2s ease;
 }
 
-.nav-profile-pill:hover {
+.navbar > div > a.nav-profile-pill:hover {
   background-color: rgba(255, 255, 255, 0.22);
 }
 
 .nav-avatar {
-  width: 28px;
-  height: 28px;
+  width: 27px;
+  height: 27px;
   border-radius: 50%;
   object-fit: cover;
   border: 1.5px solid #ffffff;
 }
 
 .nav-avatar-fallback {
-  width: 28px;
-  height: 28px;
+  width: 27px;
+  height: 27px;
   border-radius: 50%;
   background-color: #d9b97e;
   color: #152a45;
   font-weight: 700;
-  font-size: 0.85rem;
+  font-size: 0.8rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+.navbar .extra{
+  padding-left: 40px;
 }
 
 /* Profile Page Card */
@@ -3545,6 +3555,7 @@ body.reader-body {
   border-radius: 6px;
   outline: none;
   -moz-appearance: textfield;
+  appearance: textfield;
 }
 
 .ro-page-input::-webkit-outer-spin-button,
@@ -3663,4 +3674,33 @@ body.reader-body {
   body.reader-body * {
     display: none !important;
   }
+}
+
+/* ==========================================================================
+   NAVBAR BRAND LOGO (index.php & shared pages)
+   ========================================================================== */
+
+.navbar {
+  min-height: 68px;
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.navbar .brand {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+  padding: 0;
+}
+
+.navbar .brand-logo {
+  height: 74px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+  /* Soft light pill so the dark letters ("EADING ROOM") stay readable on navy */
+  /* background: rgba(255, 255, 255, 0.92);
+  padding: 4px 12px; */
+  filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.85));
+  border-radius: 10px;
 }

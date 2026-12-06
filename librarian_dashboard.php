@@ -181,8 +181,11 @@ $allBooks   = $pdo->query("SELECT book_id, book_index, title FROM books ORDER BY
 </head>
 <body>
 
-    <nav class="top-nav">
-        <a href="index.php" class="brand">The Reading Room — Librarian Dashboard</a>
+    <nav class="navbar">
+        <a href="index.php" class="brand" aria-label="The Reading Room Home">
+            <img src="assets/logo.png" alt="The Reading Room" class="brand-logo">
+            <span class="extra">Librarian Dashboard</span>
+        </a>
         <div class="nav-links">
             <a href="index.php">Home</a>
             <a href="catalog.php">Full Inventory</a>

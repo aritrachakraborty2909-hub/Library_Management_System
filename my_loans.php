@@ -137,8 +137,10 @@ if (isset($_GET['borrowed'])) {
 </head>
 <body>
 
-    <nav class="top-nav">
-        <a href="index.php" class="brand">The Reading Room</a>
+    <nav class="navbar">
+        <a href="index.php" class="brand" aria-label="The Reading Room Home">
+            <img src="assets/logo.png" alt="The Reading Room" class="brand-logo">
+        </a>
         <div class="nav-links">
             <a href="index.php">Catalog Shelf</a>
             <a href="my_loans.php" class="active">My Loans (<?= $activeCount ?>/<?= $maxLimit ?>)</a>

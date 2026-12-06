@@ -82,7 +82,9 @@ $totalCatalogCount = count($books);
 <body>
 
 <nav class="navbar">
-    <div class="brand">THE READING ROOM</div>
+    <a href="index.php" class="brand" aria-label="The Reading Room Home">
+        <img src="assets/logo.png" alt="The Reading Room" class="brand-logo">
+    </a>
     <div>
         <a href="index.php">Home</a>
         <a href="catalog.php">Full Inventory</a>
@@ -120,7 +122,7 @@ $totalCatalogCount = count($books);
 
 <section class="hero">
     <h1>Welcome to The Reading Room</h1>
-    <p>Search millions of records, check shelf availability, and borrow books</p>
+    <p>Search the records, check book availability, and borrow books</p>
     
     <!-- Search submits directly to the full inventory page -->
     <form class="search-form" method="GET" action="catalog.php">

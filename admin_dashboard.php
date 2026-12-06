@@ -94,12 +94,15 @@ foreach (array_keys(CatalogueService::GENRE_PREFIXES) as $genreName) {
 </head>
 <body>
 
-    <nav class="top-nav">
-        <a href="index.php" class="brand">The Reading Room — Staff Workbench</a>
+    <nav class="navbar">
+        <a href="index.php" class="brand" aria-label="The Reading Room Home">
+            <img src="assets/logo.png" alt="The Reading Room" class="brand-logo">
+            <span class="extra">Staff Workbench</span>
+        </a>
         <div class="nav-links">
             <a href="catalog.php">Public Catalog</a>
             <a href="admin_dashboard.php" class="active">Workbench (<?= htmlspecialchars($role === 'Librarian' ? 'Cataloger' : $role) ?>)</a>
-            <a href="index.php?action=logout">Back to Dashboard</a>
+            <a href="index.php">Back to Dashboard</a>
         </div>
     </nav>
 
