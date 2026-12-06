@@ -56,6 +56,7 @@ try {
               AND b.book_id = :book_id 
               AND b.loan_status = 'Issued'
               AND b.return_date IS NULL
+              AND b.due_date > CURRENT_TIMESTAMP
               AND m.account_status = 'Active'
             LIMIT 1
         ");

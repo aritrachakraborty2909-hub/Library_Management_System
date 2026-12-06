@@ -1,6 +1,6 @@
 <?php
 // payment_gateway.php
-// Dummy Payment Gateway for New Membership Registration & Expired Membership Renewal
+// Dummy Payment Gateway for New Membership Registration & Member-Only Membership Renewal/Extension
 require_once __DIR__ . '/config/db.php';
 
 /**
@@ -42,13 +42,13 @@ function streamReceiptPdf(array $r): void
     $ops[] = "65 646 m 547 646 l S";
 
     $rows = [
-        ['Receipt Reference', $r['receipt_ref'] ?? '-'],
-        ['Transaction Date',  $r['paid_at'] ?? date('M d, Y h:i A')],
-        ['Member Name',       $r['payer_name'] ?? '-'],
-        ['Email Address',     $r['payer_email'] ?? '-'],
-        ['Payment Purpose',   $r['purpose_label'] ?? '-'],
-        ['Selected Plan',     $r['plan_label'] ?? '-'],
-        ['Payment Mode',      $r['payment_mode'] ?? '-'],
+        ['Receipt Reference',      $r['receipt_ref'] ?? '-'],
+        ['Transaction Date',       $r['paid_at'] ?? date('M d, Y h:i A')],
+        ['Member Name',            $r['payer_name'] ?? '-'],
+        ['Email Address',          $r['payer_email'] ?? '-'],
+        ['Payment Purpose',        $r['purpose_label'] ?? '-'],
+        ['Selected Plan',          $r['plan_label'] ?? '-'],
+        ['Payment Mode',           $r['payment_mode'] ?? '-'],
         ['Membership Valid Until', $r['valid_until'] ?? '-'],
     ];
 
@@ -168,7 +168,6 @@ if (!isset($membershipPlans[$selectedPlanKey])) {
 }
 $activePlan = $membershipPlans[$selectedPlanKey];
 
-$paymentSuccess = false;
 $error          = '';
 $receiptRef     = '';
 $payerName      = '';
@@ -176,10 +175,15 @@ $payerEmail     = '';
 $newExpiryDate  = '';
 $baseExpiryDate = date('Y-m-d');
 
-// 1. Validate Context Based on Purpose
+// 1. Validate Context Based on Purpose (Member-Only for Renewal/Extension)
 if ($purpose === 'renewal') {
     if (!isset($_SESSION['member_id'])) {
         header('Location: login.php');
+        exit;
+    }
+
+    if (($_SESSION['role'] ?? 'Member') !== 'Member') {
+        header('Location: index.php');
         exit;
     }
 
@@ -188,8 +192,8 @@ if ($purpose === 'renewal') {
     $mStmt->execute([':id' => $memberId]);
     $member = $mStmt->fetch(PDO::FETCH_ASSOC);
 
-    if (!$member) {
-        header('Location: login.php');
+    if (!$member || ($member['role'] ?? '') !== 'Member') {
+        header('Location: index.php');
         exit;
     }
 
@@ -257,7 +261,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'confi
             $payerName     = $pending['full_name'];
             $payerEmail    = $pending['email'];
 
-            // Record transaction in D4 (transactions)
+            // Record transaction in transactions table
             $insTx = $pdo->prepare("
                 INSERT INTO transactions (member_id, payment_type, amount, payment_method, gateway_ref_id, status)
                 VALUES (:member_id, 'Registration', :amount, :payment_method, :gateway_ref_id, 'Success')
@@ -270,15 +274,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'confi
             ]);
 
             unset($_SESSION['pending_registration']);
+
+            // Automatically log the newly registered member in
+            $_SESSION['member_id'] = $newMemberId;
+            $_SESSION['full_name'] = $payerName;
+            $_SESSION['role']      = 'Member';
         } else {
-            // Renewal for existing logged-in member
+            // Renewal / extension for existing logged-in Member
             $memberId = (int) $_SESSION['member_id'];
 
             $updMember = $pdo->prepare("
                 UPDATE members
                 SET account_status = 'Active',
                     expiry_date = (GREATEST(COALESCE(expiry_date, CURRENT_DATE), CURRENT_DATE) + CAST(:plan_interval AS INTERVAL))::date
-                WHERE member_id = :id
+                WHERE member_id = :id AND role = 'Member'
                 RETURNING expiry_date
             ");
             $updMember->execute([
@@ -300,9 +309,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'confi
         }
 
         $pdo->commit();
-        $paymentSuccess = true;
 
-        // Store receipt payload in session for PDF download
+        // Store receipt payload in session for PDF download on index.php
         $_SESSION['last_payment_receipt'] = [
             'receipt_ref'      => $receiptRef,
             'paid_at'          => date('M d, Y h:i A'),
@@ -314,6 +322,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'confi
             'amount_formatted' => number_format($planFee, 2),
             'valid_until'      => date('M d, Y', strtotime($newExpiryDate)),
         ];
+
+        // Redirect directly to the landing page
+        header('Location: index.php?payment=success');
+        exit;
     } catch (Throwable $e) {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
@@ -328,7 +340,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'confi
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Membership Payment Gateway — The Reading Room</title>
-    <link rel="stylesheet" href="assets/style.css?v=26">
+    <link rel="stylesheet" href="assets/style.css?v=30">
     <script>
       (function() {
         const savedTheme = localStorage.getItem('rr_theme') || 'default';
@@ -345,6 +357,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'confi
     <div>
         <a href="index.php">Home</a>
         <?php if (isset($_SESSION['member_id'])): ?>
+            <a href="membership.php">My Membership</a>
             <a href="profile.php">Profile</a>
         <?php else: ?>
             <a href="register.php">Back to Sign Up</a>
@@ -354,143 +367,99 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'confi
 
 <main class="container pay-container">
     <section class="card pay-card">
-        <?php if ($paymentSuccess): ?>
-            <div class="pay-success-box">
-                <div class="pay-check-badge">&#10003;</div>
-                <span class="landing-eyebrow">TRANSACTION CONFIRMED</span>
-                <h2>Payment Successful!</h2>
-                <p class="pay-subtitle">
-                    <?= $purpose === 'registration'
-                        ? 'Your membership fee has been received and your Library Member account is now active.'
-                        : 'Your membership has been renewed successfully.' ?>
-                </p>
+        <span class="landing-eyebrow">
+            <?= $purpose === 'registration' ? 'NEW MEMBERSHIP FEE' : 'MEMBERSHIP RENEWAL & EXTENSION' ?>
+        </span>
+        <h2 class="pay-heading">Complete Your Membership Payment</h2>
+        <p class="pay-subtitle">
+            <?php if ($purpose === 'registration'): ?>
+                Choose a digital borrowing pass below (up to 5 books at a time).
+            <?php elseif (strtotime($baseExpiryDate) > strtotime(date('Y-m-d'))): ?>
+                Your pass is active until <strong><?= htmlspecialchars(date('M d, Y', strtotime($baseExpiryDate))) ?></strong>. Select a plan below to add extra months onto your current validity.
+            <?php else: ?>
+                Your library membership has expired. Select a renewal plan below to resume borrowing books.
+            <?php endif; ?>
+        </p>
 
-                <div class="pay-receipt-box">
-                    <div class="pay-receipt-row">
-                        <span>Receipt Reference</span>
-                        <strong><code><?= htmlspecialchars($receiptRef) ?></code></strong>
-                    </div>
-                    <div class="pay-receipt-row">
-                        <span>Member Name</span>
-                        <strong><?= htmlspecialchars($payerName) ?></strong>
-                    </div>
-                    <div class="pay-receipt-row">
-                        <span>Selected Plan</span>
-                        <strong><?= htmlspecialchars($activePlan['label']) ?></strong>
-                    </div>
-                    <div class="pay-receipt-row">
-                        <span>Amount Paid</span>
-                        <strong>&#8377;<?= number_format($activePlan['price'], 2) ?></strong>
-                    </div>
-                    <div class="pay-receipt-row">
-                        <span>Valid Until</span>
-                        <strong><?= htmlspecialchars(date('M d, Y', strtotime($newExpiryDate))) ?></strong>
-                    </div>
-                </div>
+        <?php if ($error !== ''): ?>
+            <div class="alert-banner alert-error"><?= htmlspecialchars($error) ?></div>
+        <?php endif; ?>
 
-                <div class="pay-success-actions">
-                    <a href="payment_gateway.php?download_receipt=1" class="btn btn-outline btn-full-width">
-                        &#8595; Download Receipt (PDF)
-                    </a>
+        <form method="POST" action="payment_gateway.php" class="pay-form">
+            <input type="hidden" name="action" value="confirm_dummy_payment">
+            <input type="hidden" name="purpose" value="<?= htmlspecialchars($purpose) ?>">
 
-                    <?php if ($purpose === 'registration'): ?>
-                        <a href="login.php?registered=1" class="btn btn-full-width">Proceed to Log In &rarr;</a>
-                    <?php else: ?>
-                        <a href="index.php" class="btn btn-full-width">Return to Library Shelves &rarr;</a>
-                    <?php endif; ?>
+            <!-- Plan Selector Grid -->
+            <div class="form-group">
+                <label>Choose Membership Plan</label>
+                <div class="pay-plan-grid">
+                    <?php foreach ($membershipPlans as $planKey => $planInfo):
+                        $expiryPreview = date('M d, Y', strtotime($planInfo['php_span'], strtotime($baseExpiryDate)));
+                        $isChecked = ($planKey === $selectedPlanKey);
+                    ?>
+                        <label class="pay-plan-option <?= $isChecked ? 'is-selected' : '' ?>">
+                            <input
+                                type="radio"
+                                name="plan"
+                                value="<?= htmlspecialchars($planKey) ?>"
+                                data-subtitle="<?= htmlspecialchars($planInfo['subtitle']) ?>"
+                                data-price="<?= number_format($planInfo['price'], 0) ?>"
+                                data-price-dec="<?= number_format($planInfo['price'], 2) ?>"
+                                data-expiry="<?= htmlspecialchars($expiryPreview) ?>"
+                                onchange="updateSelectedPlan(this)"
+                                <?= $isChecked ? 'checked' : '' ?>
+                            >
+                            <span class="pay-plan-title"><?= htmlspecialchars($planInfo['label']) ?></span>
+                            <strong class="pay-plan-price">&#8377;<?= number_format($planInfo['price'], 0) ?></strong>
+                            <span class="pay-plan-exp">Valid till <?= htmlspecialchars($expiryPreview) ?></span>
+                        </label>
+                    <?php endforeach; ?>
                 </div>
             </div>
-        <?php else: ?>
-            <span class="landing-eyebrow">
-                <?= $purpose === 'registration' ? 'NEW MEMBERSHIP FEE' : 'MEMBERSHIP RENEWAL' ?>
-            </span>
-            <h2 class="pay-heading">Complete Your Membership Payment</h2>
-            <p class="pay-subtitle">
-                <?= $purpose === 'registration'
-                    ? 'Choose a digital borrowing pass below (up to 5 books at a time).'
-                    : 'Your library membership has expired. Select a renewal plan below to resume borrowing books.' ?>
-            </p>
 
-            <?php if ($error !== ''): ?>
-                <div class="alert-banner alert-error"><?= htmlspecialchars($error) ?></div>
-            <?php endif; ?>
-
-            <form method="POST" action="payment_gateway.php" class="pay-form">
-                <input type="hidden" name="action" value="confirm_dummy_payment">
-                <input type="hidden" name="purpose" value="<?= htmlspecialchars($purpose) ?>">
-
-                <!-- Plan Selector Grid -->
-                <div class="form-group">
-                    <label>Choose Membership Plan</label>
-                    <div class="pay-plan-grid">
-                        <?php foreach ($membershipPlans as $planKey => $planInfo):
-                            $expiryPreview = date('M d, Y', strtotime($planInfo['php_span'], strtotime($baseExpiryDate)));
-                            $isChecked = ($planKey === $selectedPlanKey);
-                        ?>
-                            <label class="pay-plan-option <?= $isChecked ? 'is-selected' : '' ?>">
-                                <input
-                                    type="radio"
-                                    name="plan"
-                                    value="<?= htmlspecialchars($planKey) ?>"
-                                    data-subtitle="<?= htmlspecialchars($planInfo['subtitle']) ?>"
-                                    data-price="<?= number_format($planInfo['price'], 0) ?>"
-                                    data-price-dec="<?= number_format($planInfo['price'], 2) ?>"
-                                    data-expiry="<?= htmlspecialchars($expiryPreview) ?>"
-                                    onchange="updateSelectedPlan(this)"
-                                    <?= $isChecked ? 'checked' : '' ?>
-                                >
-                                <span class="pay-plan-title"><?= htmlspecialchars($planInfo['label']) ?></span>
-                                <strong class="pay-plan-price">&#8377;<?= number_format($planInfo['price'], 0) ?></strong>
-                                <span class="pay-plan-exp">Valid till <?= htmlspecialchars($expiryPreview) ?></span>
-                            </label>
-                        <?php endforeach; ?>
-                    </div>
+            <!-- Dynamic Summary Box -->
+            <div class="pay-summary-box">
+                <div class="pay-receipt-row">
+                    <span>Account Holder</span>
+                    <strong><?= htmlspecialchars($payerName) ?></strong>
                 </div>
-
-                <!-- Dynamic Summary Box -->
-                <div class="pay-summary-box">
-                    <div class="pay-receipt-row">
-                        <span>Account Holder</span>
-                        <strong><?= htmlspecialchars($payerName) ?></strong>
-                    </div>
-                    <div class="pay-receipt-row">
-                        <span>Email Address</span>
-                        <strong><?= htmlspecialchars($payerEmail) ?></strong>
-                    </div>
-                    <div class="pay-receipt-row">
-                        <span>Membership Plan</span>
-                        <strong id="summary-plan-subtitle"><?= htmlspecialchars($activePlan['subtitle']) ?></strong>
-                    </div>
-                    <div class="pay-receipt-row">
-                        <span>Valid Until</span>
-                        <strong id="summary-plan-expiry">
-                            <?= htmlspecialchars(date('M d, Y', strtotime($activePlan['php_span'], strtotime($baseExpiryDate)))) ?>
-                        </strong>
-                    </div>
-                    <div class="pay-receipt-row pay-total-row">
-                        <span>Total Payable</span>
-                        <strong>&#8377;<span id="summary-plan-total"><?= number_format($activePlan['price'], 2) ?></span></strong>
-                    </div>
+                <div class="pay-receipt-row">
+                    <span>Email Address</span>
+                    <strong><?= htmlspecialchars($payerEmail) ?></strong>
                 </div>
-
-                <div class="form-group">
-                    <label for="payment_method">Select Payment Mode (Test Sandbox)</label>
-                    <select id="payment_method" name="payment_method">
-                        <option value="UPI">UPI (GPay / PhonePe / Paytm)</option>
-                        <option value="Card">Debit / Credit Card</option>
-                        <option value="Net Banking">Net Banking</option>
-                    </select>
+                <div class="pay-receipt-row">
+                    <span>Membership Plan</span>
+                    <strong id="summary-plan-subtitle"><?= htmlspecialchars($activePlan['subtitle']) ?></strong>
                 </div>
+                <div class="pay-receipt-row">
+                    <span>Valid Until</span>
+                    <strong id="summary-plan-expiry">
+                        <?= htmlspecialchars(date('M d, Y', strtotime($activePlan['php_span'], strtotime($baseExpiryDate)))) ?>
+                    </strong>
+                </div>
+                <div class="pay-receipt-row pay-total-row">
+                    <span>Total Payable</span>
+                    <strong>&#8377;<span id="summary-plan-total"><?= number_format($activePlan['price'], 2) ?></span></strong>
+                </div>
+            </div>
 
-                <button type="submit" class="btn btn-full-width pay-now-btn" id="pay-submit-btn">
-                    Pay &#8377;<?= number_format($activePlan['price'], 0) ?> Rupees
-                </button>
-            </form>
+            <div class="form-group">
+                <label for="payment_method">Select Payment Mode (Test Sandbox)</label>
+                <select id="payment_method" name="payment_method">
+                    <option value="UPI">UPI (GPay / PhonePe / Paytm)</option>
+                    <option value="Card">Debit / Credit Card</option>
+                    <option value="Net Banking">Net Banking</option>
+                </select>
+            </div>
 
-            <p class="pay-sandbox-note">
-                Sandbox Mode: Clicking the button simulates an instant successful payment and activates your membership immediately.
-            </p>
-        <?php endif; ?>
+            <button type="submit" class="btn btn-full-width pay-now-btn" id="pay-submit-btn">
+                Pay &#8377;<?= number_format($activePlan['price'], 0) ?> Rupees
+            </button>
+        </form>
+
+        <p class="pay-sandbox-note">
+            Sandbox Mode: Clicking the button simulates an instant successful payment and activates your membership immediately.
+        </p>
     </section>
 </main>
 

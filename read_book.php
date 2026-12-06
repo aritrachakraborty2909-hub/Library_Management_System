@@ -55,6 +55,7 @@ if (!$isStaff) {
           AND book_id = :book_id 
           AND loan_status = 'Issued' 
           AND return_date IS NULL
+          AND due_date > CURRENT_TIMESTAMP
         LIMIT 1
     ");
     $loanStmt->execute([
