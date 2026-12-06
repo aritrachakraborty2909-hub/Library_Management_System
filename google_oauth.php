@@ -24,7 +24,16 @@ if (file_exists($envPath)) {
 
 $clientId     = $_ENV['GOOGLE_CLIENT_ID']     ?? getenv('GOOGLE_CLIENT_ID')     ?: '';
 $clientSecret = $_ENV['GOOGLE_CLIENT_SECRET'] ?? getenv('GOOGLE_CLIENT_SECRET') ?: '';
-$redirectUri  = $_ENV['GOOGLE_REDIRECT_URI']  ?? getenv('GOOGLE_REDIRECT_URI')  ?: 'https://the-reading-room-6hsg.onrender.com/google_oauth.php';
+
+// Dynamically select redirect URI based on the active host
+$host    = $_SERVER['HTTP_HOST'] ?? '';
+$isLocal = in_array($host, ['localhost', '127.0.0.1'], true) || str_starts_with($host, 'localhost:');
+
+if ($isLocal) {
+    $redirectUri = 'http://' . $host . '/Library_Management_System/google_oauth.php';
+} else {
+    $redirectUri = $_ENV['GOOGLE_REDIRECT_URI'] ?? getenv('GOOGLE_REDIRECT_URI') ?: 'https://the-reading-room-6hsg.onrender.com/google_oauth.php';
+}
 
 // Helper function for clean redirects back to login.php with an error message
 function failGoogleAuth(string $message): void
