@@ -70,6 +70,8 @@ $totalCatalogCount = count($books);
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>The Reading Room | Library Management System</title>
     <link rel="stylesheet" href="assets/style.css?v=18">
+    <link rel="icon" type="image/png" href="assets/favicon.png?v=1">
+    <link rel="apple-touch-icon" href="assets/favicon.png?v=1">
     <script>
       (function() {
         const savedTheme = localStorage.getItem('rr_theme') || 'default';
