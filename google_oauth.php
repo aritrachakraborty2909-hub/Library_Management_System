@@ -1,7 +1,4 @@
 <?php
-if (session_status() === PHP_SESSION_NONE) {
-    session_start();
-}
 require_once 'config/db.php';
 
 $envPath = __DIR__ . '/.env';
@@ -151,6 +148,7 @@ try {
             ]);
         }
 
+        session_regenerate_id(true);
         $_SESSION['member_id']   = (int)$member['member_id'];
         $_SESSION['full_name']   = $member['full_name'];
         $_SESSION['email']       = $member['email'];
@@ -174,6 +172,7 @@ try {
 
         $newMember = $ins->fetch(PDO::FETCH_ASSOC);
 
+        session_regenerate_id(true);
         $_SESSION['member_id']   = (int)$newMember['member_id'];
         $_SESSION['full_name']   = $newMember['full_name'];
         $_SESSION['email']       = $newMember['email'];
@@ -189,5 +188,6 @@ try {
     exit;
 
 } catch (PDOException $e) {
-    failGoogleAuth('Database error during Google sign-in: ' . $e->getMessage());
+    error_log('Google sign-in database error: ' . $e->getMessage());
+    failGoogleAuth('A database error occurred during Google sign-in. Please try again later.');
 }

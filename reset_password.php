@@ -12,26 +12,30 @@ $error = '';
 $memberName = $_SESSION['reset_member_name'] ?? 'Reader';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $newPassword     = $_POST['new_password'] ?? '';
-    $confirmPassword = $_POST['confirm_password'] ?? '';
-
-    if (!preg_match('/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,}$/', $newPassword)) {
-        $error = "Password must be at least 8 characters long and include at least one uppercase letter, one lowercase letter, one number, and one special character.";
-    } elseif ($newPassword !== $confirmPassword) {
-        $error = "Passwords do not match. Please re-enter them.";
+    if (!verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+        $error = 'Invalid or expired form session. Please refresh and try again.';
     } else {
-        // Save the new hashed password into PostgreSQL
-        $updated = updateMemberPassword($pdo, (int)$_SESSION['reset_member_id'], $newPassword);
+        $newPassword     = $_POST['new_password'] ?? '';
+        $confirmPassword = $_POST['confirm_password'] ?? '';
 
-        if ($updated) {
-            // Clear the temporary reset session variables
-            unset($_SESSION['reset_member_id'], $_SESSION['reset_member_name']);
-
-            // Redirect to login.php with a success banner
-            header("Location: login.php?reset=1");
-            exit;
+        if (!preg_match('/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,}$/', $newPassword)) {
+            $error = "Password must be at least 8 characters long and include at least one uppercase letter, one lowercase letter, one number, and one special character.";
+        } elseif ($newPassword !== $confirmPassword) {
+            $error = "Passwords do not match. Please re-enter them.";
         } else {
-            $error = "Something went wrong while updating your password. Please try again.";
+            // Save the new hashed password into PostgreSQL
+            $updated = updateMemberPassword($pdo, (int)$_SESSION['reset_member_id'], $newPassword);
+
+            if ($updated) {
+                // Clear the temporary reset session variables
+                unset($_SESSION['reset_member_id'], $_SESSION['reset_member_name']);
+
+                // Redirect to login.php with a success banner
+                header("Location: login.php?reset=1");
+                exit;
+            } else {
+                $error = "Something went wrong while updating your password. Please try again.";
+            }
         }
     }
 }
@@ -132,6 +136,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <p class="page-crumb">THE READING ROOM&nbsp;&nbsp;/&nbsp;&nbsp;STEP 2 OF 2</p>
 
         <form class="account-form login-form" method="POST" action="reset_password.php">
+          <?= csrfField() ?>
           <p class="form-eyebrow">VERIFIED ACCOUNT</p>
           <h2>Create new password.</h2>
           <p class="form-intro">Enter and confirm your new password below.</p>

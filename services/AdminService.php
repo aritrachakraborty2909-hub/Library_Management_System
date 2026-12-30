@@ -56,7 +56,8 @@ function renewMemberAccount(PDO $pdo, int $memberId, float $feeAmount = 500.00, 
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
-        return ['success' => false, 'message' => 'Renewal failed: ' . $e->getMessage()];
+        error_log('Renewal failed: ' . $e->getMessage());
+        return ['success' => false, 'message' => 'Renewal failed. Please try again later.'];
     }
 }
 

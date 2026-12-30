@@ -190,6 +190,7 @@ $totalCatalogCount = count($books);
                             <div style="position: relative;">
                                 <?php if ($canBorrow): ?>
                                     <form method="POST" action="wishlist_action.php" class="wishlist-heart-form">
+                                        <?= csrfField() ?>
                                         <input type="hidden" name="book_id" value="<?= $bookId ?>">
                                         <input type="hidden" name="redirect" value="index.php">
                                         <button type="submit" class="wishlist-heart-btn <?= $inWishlist ? 'is-saved' : '' ?>" title="<?= $inWishlist ? 'Remove from Wishlist' : 'Add to Wishlist' ?>">
@@ -234,6 +235,7 @@ $totalCatalogCount = count($books);
                                     </div>
                                 <?php elseif ($isBookAvailable): ?>
                                     <form method="POST" action="borrow_action.php" class="borrow-form">
+                                        <?= csrfField() ?>
                                         <input type="hidden" name="book_id" value="<?= $bookId ?>">
                                         <button type="submit" class="btn btn-full-width">Borrow Book</button>
                                     </form>

@@ -59,6 +59,9 @@ function isValidProfilePic(?string $path): bool {
 
 // 3. Handle Profile Update Form Submission
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+        $errorMsg = 'Invalid or expired form session. Please refresh and try again.';
+    } else {
     $fullName       = trim($_POST['full_name'] ?? '');
     $phoneNumber    = trim($_POST['phone_number'] ?? '');
     $selectedPreset = trim($_POST['selected_preset'] ?? '');
@@ -141,6 +144,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $successMsg = 'Profile updated successfully!';
         }
+    }
     }
 }
 
@@ -310,6 +314,7 @@ $hasValidPic = isValidProfilePic($member['profile_pic']);
 
             <!-- Middle: Edit Details Form -->
             <form method="POST" action="profile.php" enctype="multipart/form-data" class="profile-sidebar-form">
+                <?= csrfField() ?>
                 <input type="file" id="profile_pic" name="profile_pic" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="previewAvatar(event)">
                 <input type="hidden" id="selected_preset" name="selected_preset" value="">
 
@@ -418,6 +423,7 @@ $hasValidPic = isValidProfilePic($member['profile_pic']);
 
                                         <?php if ($book['loan_status'] === 'Issued'): ?>
                                             <form method="POST" action="return_action.php" style="flex:1;" onsubmit="return confirm('Return &quot;<?= htmlspecialchars(addslashes($book['title'])) ?>&quot; now?');">
+                                                <?= csrfField() ?>
                                                 <input type="hidden" name="borrowing_id" value="<?= (int)$book['borrowing_id'] ?>">
                                                 <button type="submit" class="btn mini-btn mini-btn-outline">Return</button>
                                             </form>
@@ -458,11 +464,13 @@ $hasValidPic = isValidProfilePic($member['profile_pic']);
                                     <div class="mini-book-actions">
                                         <?php if ($isAvail): ?>
                                             <form method="POST" action="borrow_action.php" style="flex:1;">
+                                                <?= csrfField() ?>
                                                 <input type="hidden" name="book_id" value="<?= (int)$wBook['book_id'] ?>">
                                                 <button type="submit" class="btn mini-btn">Borrow</button>
                                             </form>
                                         <?php endif; ?>
                                         <form method="POST" action="wishlist_action.php">
+                                            <?= csrfField() ?>
                                             <input type="hidden" name="book_id" value="<?= (int)$wBook['book_id'] ?>">
                                             <input type="hidden" name="redirect" value="profile.php">
                                             <button type="submit" class="btn mini-btn mini-btn-danger" title="Remove from Wishlist">&times;</button>

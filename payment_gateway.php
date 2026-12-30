@@ -220,6 +220,9 @@ if ($purpose === 'renewal') {
 
 // 2. Process Dummy Payment Button Click
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'confirm_dummy_payment') {
+    if (!verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+        $error = 'Invalid or expired form session. Please refresh and try again.';
+    } else {
     $paymentMethod = trim($_POST['payment_method'] ?? 'UPI');
     $receiptRef    = 'PAY-' . strtoupper(bin2hex(random_bytes(5)));
     $planFee       = $activePlan['price'];
@@ -330,7 +333,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'confi
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
-        $error = $e->getMessage();
+        if ($e instanceof PDOException) {
+            error_log('Payment gateway database error: ' . $e->getMessage());
+            $error = 'Payment could not be completed due to a database error. Please try again.';
+        } else {
+            $error = $e->getMessage();
+        }
+    }
     }
 }
 ?>
@@ -388,6 +397,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'confi
         <?php endif; ?>
 
         <form method="POST" action="payment_gateway.php" class="pay-form">
+            <?= csrfField() ?>
             <input type="hidden" name="action" value="confirm_dummy_payment">
             <input type="hidden" name="purpose" value="<?= htmlspecialchars($purpose) ?>">
 

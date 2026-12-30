@@ -7,6 +7,11 @@ if (!isset($_SESSION['member_id'])) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+        header("Location: index.php");
+        exit;
+    }
+
     $memberId = (int) $_SESSION['member_id'];
     $bookId   = (int) ($_POST['book_id'] ?? 0);
     $redirect = $_POST['redirect'] ?? 'index.php';

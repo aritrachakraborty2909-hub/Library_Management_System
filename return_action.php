@@ -11,6 +11,11 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
+if (!verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+    header("Location: my_loans.php?err=" . urlencode("Invalid security token. Please try again."));
+    exit;
+}
+
 $memberId    = (int)$_SESSION['member_id'];
 $borrowingId = (int)($_POST['borrowing_id'] ?? $_POST['loan_id'] ?? 0);
 
@@ -70,6 +75,7 @@ try {
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
     }
-    header("Location: my_loans.php?err=" . urlencode("Unable to return book: " . $e->getMessage()));
+    error_log('Return book error: ' . $e->getMessage());
+    header("Location: my_loans.php?err=" . urlencode("Unable to return book. Please try again later."));
     exit;
 }

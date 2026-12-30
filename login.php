@@ -21,12 +21,16 @@ if (isset($_GET['registered'])) {
 
 // Handle Login submission (Module 0.1.1 Process Login)
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $result = loginMember($pdo, $_POST['email'] ?? '', $_POST['password'] ?? '');
-    if ($result['success']) {
-        header("Location: index.php");
-        exit;
+    if (!verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+        $error = 'Invalid or expired form session. Please refresh and try again.';
     } else {
-        $error = $result['message'];
+        $result = loginMember($pdo, $_POST['email'] ?? '', $_POST['password'] ?? '');
+        if ($result['success']) {
+            header("Location: index.php");
+            exit;
+        } else {
+            $error = $result['message'];
+        }
     }
 }
 ?>
@@ -124,6 +128,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <?php endif; ?>
 
         <form action="login.php" method="POST">
+          <?= csrfField() ?>
           <div class="login-fields">
             <label class="field">
               <span>Email ID</span>

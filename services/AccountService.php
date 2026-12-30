@@ -48,7 +48,8 @@ function registerMember(PDO $pdo, array $data): array {
                 return ['success' => false, 'message' => 'Email already registered.'];
             }
         }
-        return ['success' => false, 'message' => 'Registration error: ' . $e->getMessage()];
+        error_log('Registration error: ' . $e->getMessage());
+        return ['success' => false, 'message' => 'Registration failed. Please try again later.'];
     }
 }
 
@@ -65,7 +66,8 @@ function loginMember(PDO $pdo, string $email, string $password): array {
             return ['success' => false, 'message' => 'Your account is locked due to overdue items.'];
         }
 
-        // 0.1.1.3 Generate Authentication Token (Save user details into PHP Session)
+        // 0.1.1.3 Regenerate session ID to prevent session fixation
+        session_regenerate_id(true);
         $_SESSION['member_id']   = $user['member_id'];
         $_SESSION['full_name']   = $user['full_name'];
         $_SESSION['role']        = $user['role'];

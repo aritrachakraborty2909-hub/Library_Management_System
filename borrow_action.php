@@ -19,6 +19,11 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST' || empty($_POST['book_id'])) {
     exit;
 }
 
+if (!verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+    header("Location: my_loans.php?err=" . urlencode("Invalid security token. Please try again."));
+    exit;
+}
+
 $memberId     = (int)$_SESSION['member_id'];
 $bookId       = (int)$_POST['book_id'];
 $loanInterval = defined('LOAN_DURATION_INTERVAL') ? LOAN_DURATION_INTERVAL : '14 days';

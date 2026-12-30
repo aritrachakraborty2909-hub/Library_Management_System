@@ -5,22 +5,26 @@ require_once 'services/AccountService.php';
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $email = trim($_POST['email'] ?? '');
-
-    // Check PostgreSQL D1 Member Store for this email
-    $user = verifyMemberEmail($pdo, $email);
-
-    if ($user) {
-        // User exists! Store verified member ID in session so reset_password.php knows who they are
-        $_SESSION['reset_member_id'] = $user['member_id'];
-        $_SESSION['reset_member_name'] = $user['full_name'];
-
-        // Redirect to Step 2: Create New Password page
-        header("Location: reset_password.php");
-        exit;
+    if (!verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+        $error = 'Invalid or expired form session. Please refresh and try again.';
     } else {
-        // Email not found in database
-        $error = "No such user exists with that email address.";
+        $email = trim($_POST['email'] ?? '');
+
+        // Check PostgreSQL D1 Member Store for this email
+        $user = verifyMemberEmail($pdo, $email);
+
+        if ($user) {
+            // User exists! Store verified member ID in session so reset_password.php knows who they are
+            $_SESSION['reset_member_id'] = $user['member_id'];
+            $_SESSION['reset_member_name'] = $user['full_name'];
+
+            // Redirect to Step 2: Create New Password page
+            header("Location: reset_password.php");
+            exit;
+        } else {
+            // Email not found in database
+            $error = "No such user exists with that email address.";
+        }
     }
 }
 ?>
@@ -94,6 +98,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <p class="page-crumb">THE READING ROOM&nbsp;&nbsp;/&nbsp;&nbsp;STEP 1 OF 2</p>
 
         <form class="account-form login-form" method="POST" action="forgot_password.php">
+          <?= csrfField() ?>
           <p class="form-eyebrow">VERIFY MEMBERSHIP</p>
           <h2>Find your account.</h2>
           <p class="form-intro">Enter your registered email ID to verify your account.</p>

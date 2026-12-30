@@ -1,7 +1,6 @@
 <?php
 // admin_dashboard.php
 // Staff Workbench: Add Books + PDF Upload, Link/Replace PDFs on Existing Books, Soft-Delete/Restore & Permanent Delete
-session_start();
 require_once __DIR__ . '/config/db.php';
 require_once __DIR__ . '/services/CatalogueService.php';
 
@@ -23,6 +22,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $action = $_POST['action'] ?? '';
 
     try {
+        if (!verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+            throw new RuntimeException('Invalid or expired security token. Please refresh and try again.');
+        }
+
         switch ($action) {
             case 'add_book':
                 $created = $catalogueService->addBook($_POST, $_FILES['book_pdf'] ?? null);
@@ -120,6 +123,7 @@ foreach (array_keys(CatalogueService::GENRE_PREFIXES) as $genreName) {
         <section class="card">
             <h2>Add New Book &amp; Link Digital PDF</h2>
             <form method="POST" enctype="multipart/form-data" class="form-grid">
+                <?= csrfField() ?>
                 <input type="hidden" name="action" value="add_book">
 
                 <div class="form-group">
@@ -223,6 +227,7 @@ foreach (array_keys(CatalogueService::GENRE_PREFIXES) as $genreName) {
                                                 Preview PDF
                                             </a>
                                             <form method="POST" class="form-inline" onsubmit="return confirm('Unlink and delete this PDF file?');">
+                                                <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="remove_pdf">
                                                 <input type="hidden" name="book_id" value="<?= (int) $bk['book_id'] ?>">
                                                 <button type="submit" class="btn btn-danger btn-sm">Unlink</button>
@@ -234,6 +239,7 @@ foreach (array_keys(CatalogueService::GENRE_PREFIXES) as $genreName) {
                                 </td>
                                 <td>
                                     <form method="POST" enctype="multipart/form-data" class="inline-pdf-form">
+                                        <?= csrfField() ?>
                                         <input type="hidden" name="action" value="upload_pdf">
                                         <input type="hidden" name="book_id" value="<?= (int) $bk['book_id'] ?>">
                                         <input type="file" name="replacement_pdf" accept="application/pdf,.pdf" required>
@@ -245,6 +251,7 @@ foreach (array_keys(CatalogueService::GENRE_PREFIXES) as $genreName) {
                                 <td>
                                     <div style="display: flex; flex-direction: column; gap: 6px; align-items: flex-start;">
                                         <form method="POST">
+                                            <?= csrfField() ?>
                                             <input type="hidden" name="action" value="toggle_delete">
                                             <input type="hidden" name="book_id" value="<?= (int) $bk['book_id'] ?>">
                                             <input type="hidden" name="is_deleted" value="<?= $bk['is_deleted'] ? '0' : '1' ?>">
@@ -255,6 +262,7 @@ foreach (array_keys(CatalogueService::GENRE_PREFIXES) as $genreName) {
 
                                         <?php if ($bk['is_deleted']): ?>
                                             <form method="POST" onsubmit="return confirm('PERMANENTLY delete \'<?= htmlspecialchars(addslashes($bk['title'])) ?>\'? This will erase the book, its PDF, and all loan/wishlist history everywhere and cannot be undone.');">
+                                                <?= csrfField() ?>
                                                 <input type="hidden" name="action" value="permanent_delete">
                                                 <input type="hidden" name="book_id" value="<?= (int) $bk['book_id'] ?>">
                                                 <button type="submit" class="btn btn-danger btn-sm">

@@ -221,6 +221,7 @@ if (isset($_GET['borrowed'])) {
 
                             <?php if ($loan['loan_status'] === 'Issued'): ?>
                                 <form method="POST" action="return_action.php" style="width: 100%;" onsubmit="return confirm('Return &quot;<?= htmlspecialchars(addslashes($loan['title'])) ?>&quot; now?');">
+                                    <?= csrfField() ?>
                                     <input type="hidden" name="borrowing_id" value="<?= (int) $loan['borrowing_id'] ?>">
                                     <button type="submit" class="btn btn-outline btn-sm" style="width: 100%;">
                                         Return Book

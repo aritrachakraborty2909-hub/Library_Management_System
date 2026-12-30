@@ -8,11 +8,11 @@ if (isset($_SESSION['member_id'])) {
     exit;
 }
 
-// Configurable Staff Referral Codes to bypass membership fee
-$staffReferralCodes = [
-    'Librarian' => 'LIB-REF-2026',
-    'Cataloger' => 'CAT-REF-2026',
-];
+// Staff Referral Codes loaded from .env (fail-closed if unset)
+$staffReferralCodes = array_filter([
+    'Librarian' => trim((string)($_ENV['LIBRARIAN_REFERRAL_CODE'] ?? getenv('LIBRARIAN_REFERRAL_CODE') ?: '')),
+    'Cataloger' => trim((string)($_ENV['CATALOGER_REFERRAL_CODE'] ?? getenv('CATALOGER_REFERRAL_CODE') ?: '')),
+], static fn(string $code): bool => $code !== '');
 
 $error        = '';
 $oldFullName  = '';
@@ -23,65 +23,71 @@ $oldReferral  = '';
 
 // Handle Registration submission (Module 0.1.2 Register Member)
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $oldFullName     = trim($_POST['full_name'] ?? '');
-    $oldEmail        = trim($_POST['email'] ?? '');
-    $oldPhone        = trim($_POST['phone_number'] ?? '');
-    $oldRole         = trim($_POST['role'] ?? 'Member');
-    $oldReferral     = trim($_POST['referral_code'] ?? '');
-    $password        = $_POST['password'] ?? '';
-    $confirmPassword = $_POST['confirm_password'] ?? '';
-
-    $allowedRoles = ['Member', 'Librarian', 'Cataloger'];
-
-    if (!in_array($oldRole, $allowedRoles, true)) {
-        $error = 'Please select a valid role.';
-    } elseif ($oldPhone !== '' && !preg_match('/^\d{10}$/', $oldPhone)) {
-        $error = 'Mobile number must be exactly 10 digits.';
-    } elseif (!preg_match('/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,}$/', $password)) {
-        $error = 'Password must be at least 8 characters long and include at least one uppercase letter, one lowercase letter, one number, and one special character.';
-    } elseif ($password !== $confirmPassword) {
-        $error = 'Passwords do not match. Please re-enter them.';
+    if (!verifyCsrfToken($_POST['csrf_token'] ?? null)) {
+        $error = 'Invalid or expired form session. Please refresh and try again.';
     } else {
-        // Check if email already exists before proceeding to payment or direct registration
-        $dupStmt = $pdo->prepare("SELECT member_id FROM members WHERE LOWER(email) = LOWER(:email) LIMIT 1");
-        $dupStmt->execute([':email' => $oldEmail]);
-        if ($dupStmt->fetch()) {
-            $error = 'An account with this email address already exists.';
-        } elseif (in_array($oldRole, ['Librarian', 'Cataloger'], true)) {
-            // Staff registration requires valid referral code to bypass payment
-            $expectedCode = $staffReferralCodes[$oldRole] ?? '';
-            if ($oldReferral === '' || !hash_equals($expectedCode, $oldReferral)) {
-                $error = "Invalid or missing referral code for the {$oldRole} role.";
-            } else {
-                // Direct staff registration (bypass payment gateway)
-                $hash = password_hash($password, PASSWORD_DEFAULT);
-                $insStmt = $pdo->prepare("
-                    INSERT INTO members (full_name, email, phone_number, password_hash, role, account_status, expiry_date)
-                    VALUES (:full_name, :email, :phone_number, :password_hash, :role, 'Active', (CURRENT_DATE + INTERVAL '10 years'))
-                ");
-                $insStmt->execute([
-                    ':full_name'     => $oldFullName,
-                    ':email'         => $oldEmail,
-                    ':phone_number'  => $oldPhone !== '' ? $oldPhone : null,
-                    ':password_hash' => $hash,
-                    ':role'          => $oldRole,
-                ]);
+        $oldFullName     = trim($_POST['full_name'] ?? '');
+        $oldEmail        = trim($_POST['email'] ?? '');
+        $oldPhone        = trim($_POST['phone_number'] ?? '');
+        $oldRole         = trim($_POST['role'] ?? 'Member');
+        $oldReferral     = trim($_POST['referral_code'] ?? '');
+        $password        = $_POST['password'] ?? '';
+        $confirmPassword = $_POST['confirm_password'] ?? '';
 
-                header("Location: login.php?registered=1");
+        $allowedRoles = ['Member', 'Librarian', 'Cataloger'];
+
+        if (!in_array($oldRole, $allowedRoles, true)) {
+            $error = 'Please select a valid role.';
+        } elseif ($oldPhone !== '' && !preg_match('/^\d{10}$/', $oldPhone)) {
+            $error = 'Mobile number must be exactly 10 digits.';
+        } elseif (!preg_match('/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[\W_]).{8,}$/', $password)) {
+            $error = 'Password must be at least 8 characters long and include at least one uppercase letter, one lowercase letter, one number, and one special character.';
+        } elseif ($password !== $confirmPassword) {
+            $error = 'Passwords do not match. Please re-enter them.';
+        } else {
+            // Check if email already exists before proceeding to payment or direct registration
+            $dupStmt = $pdo->prepare("SELECT member_id FROM members WHERE LOWER(email) = LOWER(:email) LIMIT 1");
+            $dupStmt->execute([':email' => $oldEmail]);
+            if ($dupStmt->fetch()) {
+                $error = 'An account with this email address already exists.';
+            } elseif (in_array($oldRole, ['Librarian', 'Cataloger'], true)) {
+                // Staff registration requires valid referral code configured in .env
+                $expectedCode = $staffReferralCodes[$oldRole] ?? '';
+                if ($expectedCode === '') {
+                    $error = "Staff registration for the {$oldRole} role is currently disabled.";
+                } elseif ($oldReferral === '' || !hash_equals($expectedCode, $oldReferral)) {
+                    $error = "Invalid or missing referral code for the {$oldRole} role.";
+                } else {
+                    // Direct staff registration (bypass payment gateway)
+                    $hash = password_hash($password, PASSWORD_DEFAULT);
+                    $insStmt = $pdo->prepare("
+                        INSERT INTO members (full_name, email, phone_number, password_hash, role, account_status, expiry_date)
+                        VALUES (:full_name, :email, :phone_number, :password_hash, :role, 'Active', (CURRENT_DATE + INTERVAL '10 years'))
+                    ");
+                    $insStmt->execute([
+                        ':full_name'     => $oldFullName,
+                        ':email'         => $oldEmail,
+                        ':phone_number'  => $oldPhone !== '' ? $oldPhone : null,
+                        ':password_hash' => $hash,
+                        ':role'          => $oldRole,
+                    ]);
+
+                    header("Location: login.php?registered=1");
+                    exit;
+                }
+            } else {
+                // Library Member -> store validated details in session and redirect to Payment Gateway
+                $_SESSION['pending_registration'] = [
+                    'full_name'    => $oldFullName,
+                    'email'        => $oldEmail,
+                    'phone_number' => $oldPhone,
+                    'password'     => $password,
+                    'role'         => 'Member',
+                ];
+
+                header("Location: payment_gateway.php?purpose=registration");
                 exit;
             }
-        } else {
-            // Library Member -> store validated details in session and redirect to Payment Gateway
-            $_SESSION['pending_registration'] = [
-                'full_name'    => $oldFullName,
-                'email'        => $oldEmail,
-                'phone_number' => $oldPhone,
-                'password'     => $password,
-                'role'         => 'Member',
-            ];
-
-            header("Location: payment_gateway.php?purpose=registration");
-            exit;
         }
     }
 }
@@ -157,6 +163,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <p class="page-crumb">THE READING ROOM&nbsp;&nbsp;/&nbsp;&nbsp;NEW MEMBERSHIP</p>
         
         <form class="account-form signup-form" method="POST" action="register.php">
+          <?= csrfField() ?>
           <p class="form-eyebrow">A NEW CHAPTER STARTS HERE</p>
           <h2>Join the READING ROOM.</h2>
           <p class="form-intro">A few details, and you’re part of the story.</p>

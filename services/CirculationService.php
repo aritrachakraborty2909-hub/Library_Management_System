@@ -63,7 +63,8 @@ function borrowBook(PDO $pdo, int $memberId, int $bookId): array {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
-        return ['success' => false, 'message' => 'Borrowing failed: ' . $e->getMessage()];
+        error_log('Borrowing failed: ' . $e->getMessage());
+        return ['success' => false, 'message' => 'Borrowing failed. Please try again later.'];
     }
 }
 
@@ -151,7 +152,8 @@ function returnBook(PDO $pdo, int $borrowingId, int $memberId): array {
         if ($pdo->inTransaction()) {
             $pdo->rollBack();
         }
-        return ['success' => false, 'message' => 'Return failed: ' . $e->getMessage()];
+        error_log('Return failed: ' . $e->getMessage());
+        return ['success' => false, 'message' => 'Return failed. Please try again later.'];
     }
 }
 ?>
